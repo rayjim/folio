@@ -139,6 +139,15 @@ button{font-family:var(--font-ui);cursor:pointer}
 .tree-node.sub .tree-label{font-size:11px}
 #drop-indicator{display:none;position:absolute;left:0;right:0;height:2px;background:#4a9eff;pointer-events:none;z-index:100;transition:top .05s}
 #drop-indicator::before{content:'';position:absolute;left:var(--di-left,8px);top:-3px;width:8px;height:8px;border-radius:50%;background:#4a9eff}
+/* Unpinned: sidebar floats over the content and slides in from the left edge */
+#main{position:relative}
+#sidebar-edge{display:none;position:absolute;left:0;top:0;bottom:0;width:6px;z-index:140}
+body.sb-auto #sidebar-edge{display:block}
+body.sb-auto #sidebar{position:absolute;left:0;top:0;bottom:0;z-index:150;transform:translateX(-100%);visibility:hidden;transition:transform .15s,visibility .15s}
+body.sb-auto.sb-open #sidebar{transform:none;visibility:visible;box-shadow:4px 0 18px rgba(0,0,0,.35)}
+#btn-sidebar{display:flex;align-items:center;justify-content:center;width:36px;background:none;border:none;border-right:1px solid var(--border);font-size:14px;color:var(--text-sec);flex-shrink:0}
+#btn-sidebar:hover{background:var(--bg-hover);color:var(--text-pri)}
+body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
 /* ============================================================ CONTENT */
 #content-area{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg-content)}
 #page-view{flex:1;display:flex;flex-direction:column;overflow:hidden}
@@ -319,6 +328,8 @@ button{font-family:var(--font-ui);cursor:pointer}
 #clip-note{margin-top:8px;font-size:11.5px;color:var(--text-dim);border-top:1px solid var(--border);padding-top:8px}
 #zoom-indicator{position:absolute;bottom:18px;right:18px;background:rgba(0,0,0,.62);color:#fff;padding:4px 11px;border-radius:7px;font-size:13px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .25s;z-index:20}
 #zoom-indicator.visible{opacity:1}
+#zoom-ctl.off{visibility:hidden}
+#zoom-pct{min-width:44px;text-align:center}
 </style>
 </head>
 <body>
@@ -341,6 +352,7 @@ button{font-family:var(--font-ui);cursor:pointer}
 </div>
 
 <div id="tab-bar">
+  <button id="btn-sidebar" aria-label="Toggle sidebar">☰</button>
   <div id="tab-bar-notebooks"></div>
   <button id="btn-add-nb">＋ Notebook</button>
   <button id="btn-archived" title="Archived notebooks" style="display:none">🗄 <span id="archived-count">0</span></button>
@@ -360,6 +372,7 @@ button{font-family:var(--font-ui);cursor:pointer}
 </div>
 
 <div id="main">
+  <div id="sidebar-edge"></div>
   <div id="sidebar">
     <div id="sidebar-head" style="display:flex;gap:4px;align-items:center;padding:6px 8px">
       <button id="btn-new-page" style="flex:1">＋ New Page</button>
@@ -372,6 +385,7 @@ button{font-family:var(--font-ui);cursor:pointer}
           <div class="export-item sort-opt" data-sort="title">🔤 Title (A–Z)</div>
         </div>
       </div>
+      <button class="tb-btn" id="btn-pin" style="padding:3px 6px;font-size:12px;flex-shrink:0">📌</button>
     </div>
     <div id="page-tree"></div>
     <div id="drop-indicator"></div>
@@ -405,6 +419,11 @@ button{font-family:var(--font-ui);cursor:pointer}
           </select>
         </div>
         <div class="tb-sep"></div>
+        <div class="tb-group" id="zoom-ctl">
+          <button class="tb-btn" id="zoom-out" title="Zoom out (Ctrl+− or Ctrl+scroll)">−</button>
+          <button class="tb-btn" id="zoom-pct" title="Reset zoom (Ctrl+0)">100%</button>
+          <button class="tb-btn" id="zoom-in"  title="Zoom in (Ctrl++ or Ctrl+scroll)">+</button>
+        </div>
         <div id="tb-right">
           <span id="save-indicator">Saved ✓</span>
           <span id="type-badge" class="markdown" title="Click to cycle content type">MD</span>
@@ -576,7 +595,7 @@ const Utils = {
 
 /* ============================================================ STORAGE */
 const MAX_DEPTH = 3; // max nesting depth (0 = root, 3 = deepest allowed)
-const KEYS = { notebooks:'folio_v1_nb', pages:'folio_v1_pg', state:'folio_v1_st', attPfx:'folio_v1_att_' };
+const KEYS = { notebooks:'folio_v1_nb', pages:'folio_v1_pg', state:'folio_v1_st', attPfx:'folio_v1_att_', prefs:'folio_v1_prefs' };
 const Storage = {
   load(k){ try{ return JSON.parse(localStorage.getItem(k))||null }catch{ return null } },
   save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch(e){ console.warn(e) } }
@@ -1338,6 +1357,17 @@ window.addEventListener('scroll',function(){
 window.addEventListener('message',function(e){
   if(e.data&&e.data._folio==='scrollTo') window.scrollTo(0,e.data.y);
 });
+// The iframe swallows wheel/key events, so forward Folio's zoom and sidebar shortcuts
+window.addEventListener('wheel',function(e){
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();
+  window.parent.postMessage({_folio:'zoomWheel',d:e.deltaY,m:e.deltaMode},'*');
+},{passive:false,capture:true});
+window.addEventListener('keydown',function(e){
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||!/^[-_+=0\\\\]$/.test(e.key))return;
+  e.preventDefault();
+  window.parent.postMessage({_folio:'key',key:e.key},'*');
+},true);
 })();`;
         (d.head||d.documentElement).appendChild(navScr);
         if(hlQ){
@@ -1396,6 +1426,7 @@ window.addEventListener('message',function(e){
       btn.textContent='Rendered'; btn.classList.remove('active');
       if(pg){ this._renderTo(ren,pg.content,pg.contentType,hlQ); }
     }
+    document.getElementById('zoom-ctl').classList.toggle('off',mode==='source');
     State.viewMode=mode; // keep global in sync for non-page contexts
   },
 
@@ -2287,11 +2318,73 @@ const NbCtxMenu = {
   }
 };
 
-/* ============================================================ ATTACH UI */
+/* ============================================================ DEVICE PREFS (localStorage only — never synced to the data folder) */
+const Prefs = {
+  get(k,def){ return (Storage.load(KEYS.prefs)||{})[k]??def; },
+  set(k,v){ Storage.save(KEYS.prefs,{...(Storage.load(KEYS.prefs)||{}),[k]:v}); },
+};
+
+/* ============================================================ SIDEBAR PIN */
+const SidebarUI = {
+  _pinned: true,
+  _timer: null,
+
+  init(){
+    const sb=document.getElementById('sidebar');
+    if(window.electronAPI&&/Mac/.test(navigator.platform)) document.body.classList.add('mac-app');
+    this._pinned=Prefs.get('sidebarPinned',true);
+    this._apply();
+    document.getElementById('btn-sidebar').addEventListener('click',()=>this.toggle());
+    // Unpinning from inside the sidebar keeps it open until the mouse leaves
+    document.getElementById('btn-pin').addEventListener('click',()=>this.toggle(true));
+    const edge=document.getElementById('sidebar-edge');
+    edge.addEventListener('mouseenter',()=>this._open());
+    edge.addEventListener('mouseleave',()=>this._scheduleClose());
+    sb.addEventListener('mouseenter',()=>clearTimeout(this._timer));
+    sb.addEventListener('mouseleave',()=>this._scheduleClose());
+  },
+
+  toggle(keepOpen=false){
+    this._pinned=!this._pinned;
+    Prefs.set('sidebarPinned',this._pinned);
+    clearTimeout(this._timer);
+    this._apply();
+    document.body.classList.toggle('sb-open',!this._pinned&&keepOpen);
+  },
+
+  _open(){ clearTimeout(this._timer); document.body.classList.add('sb-open'); },
+
+  _scheduleClose(){
+    if(this._pinned) return;
+    clearTimeout(this._timer);
+    this._timer=setTimeout(()=>{
+      if(this._busy()) this._scheduleClose();
+      else document.body.classList.remove('sb-open');
+    },300);
+  },
+
+  // Mid-drag or with one of its menus open, the sidebar must stay put
+  _busy(){
+    return UI._drag.type==='page'
+      || document.getElementById('ctx-menu').classList.contains('open')
+      || !document.getElementById('sort-menu').classList.contains('hidden');
+  },
+
+  _apply(){
+    document.body.classList.toggle('sb-auto',!this._pinned);
+    const pin=document.getElementById('btn-pin');
+    pin.classList.toggle('active',this._pinned);
+    pin.title=this._pinned?'Unpin sidebar — hide it until you hover the left edge (Ctrl+\\)':'Pin sidebar open (Ctrl+\\)';
+    document.getElementById('btn-sidebar').title=this._pinned?'Hide sidebar (Ctrl+\\)':'Show and pin sidebar (Ctrl+\\)';
+  },
+};
+
+/* ============================================================ ZOOM */
 const ZoomUI = {
+  _steps: [.25,.33,.5,.67,.75,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3,4],
   _level: 1.0,
-  _min: 0.25,
-  _max: 4.0,
+  _wheelAcc: 0,
+  _wheelAt: 0,
   _styleEl: null,
   _indTimer: null,
 
@@ -2309,19 +2402,50 @@ const ZoomUI = {
     document.getElementById('rendered-view').addEventListener('wheel', e => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      this._adjust(e.deltaY < 0 ? 0.1 : -0.1);
+      this.onWheel(e.deltaY, e.deltaMode);
     }, { passive: false });
+    document.getElementById('zoom-out').addEventListener('click', () => this.step(-1));
+    document.getElementById('zoom-in').addEventListener('click', () => this.step(1));
+    document.getElementById('zoom-pct').addEventListener('click', () => this.reset());
+
+    const saved = Prefs.get('zoom', 1);
+    if (this._steps.includes(saved)) this._level = saved;
+    this._apply(false);
   },
 
-  _adjust(delta){
-    this._level = Math.round(Math.min(this._max, Math.max(this._min, this._level + delta)) * 10) / 10;
-    this._apply();
+  // One mouse notch = one step; small trackpad-pinch deltas add up to a step
+  onWheel(deltaY, deltaMode){
+    const d = deltaMode ? deltaY * 40 : deltaY, now = Date.now();
+    if (now - this._wheelAt > 300 || d * this._wheelAcc < 0) this._wheelAcc = 0;
+    this._wheelAt = now;
+    this._wheelAcc += d;
+    if (Math.abs(this._wheelAcc) < 40) return;
+    this._wheelAcc = 0;
+    this.step(d < 0 ? 1 : -1);
   },
 
-  reset(){ this._level = 1.0; this._apply(); },
+  // Returns true if the key was a zoom shortcut
+  onKey(key){
+    if (key === '+' || key === '=') this.step(1);
+    else if (key === '-' || key === '_') this.step(-1);
+    else if (key === '0') this.reset();
+    else return false;
+    return true;
+  },
 
-  _apply(){
+  step(dir){
+    const i = this._steps.indexOf(this._level) + dir;
+    this._set(this._steps[Math.min(this._steps.length - 1, Math.max(0, i))]);
+  },
+
+  reset(){ this._set(1); },
+
+  _set(level){ this._level = level; Prefs.set('zoom', level); this._apply(); },
+
+  _apply(showIndicator = true){
     this._styleEl.textContent = `#rendered-view { zoom: ${this._level}; }`;
+    document.getElementById('zoom-pct').textContent = Math.round(this._level * 100) + '%';
+    if (!showIndicator) return;
     const ind = document.getElementById('zoom-indicator');
     ind.textContent = Math.round(this._level * 100) + '%';
     ind.classList.add('visible');
@@ -2488,6 +2612,8 @@ const ConflictDialog = {
 document.addEventListener('DOMContentLoaded',async()=>{
   marked.setOptions({gfm:true,breaks:false});
   State.init();
+  SidebarUI.init();
+  ZoomUI.init();
 
   // Try to load from linked folder (overrides localStorage if successful)
   await FileStore.init();
@@ -2652,7 +2778,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.getElementById('tb-print').addEventListener('click',()=>Print.page());
   document.getElementById('tb-attach').addEventListener('click',()=>document.getElementById('attach-input').click());
   ClipUI.init();
-  ZoomUI.init();
   document.getElementById('attach-input').addEventListener('change',e=>{
     if(e.target.files.length) AttachUI.addFiles([...e.target.files]);
     e.target.value='';
@@ -2763,7 +2888,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){Search.close();CtxMenu.hide();NbCtxMenu.hide();NbDeleteDialog.hide();ColorPicker.close();document.getElementById('archived-panel').classList.add('hidden');return;}
     if(mod&&e.key==='/')   {e.preventDefault();Editor.toggleViewMode();}
-    else if(mod&&e.key==='0'){if(State.viewMode==='rendered'){e.preventDefault();ZoomUI.reset();}}
+    else if(mod&&!e.altKey&&e.key==='\\'){e.preventDefault();SidebarUI.toggle();}
+    else if(mod&&!e.altKey&&State.viewMode==='rendered'&&ZoomUI.onKey(e.key)) e.preventDefault();
     else if(mod&&e.key==='f'){e.preventDefault();si.focus();si.select();}
     else if(mod&&!e.shiftKey&&e.key==='n'){e.preventDefault();document.getElementById('btn-new-page').click();}
     else if(mod&&e.shiftKey&&e.key==='N'){
@@ -2840,6 +2966,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(e.data&&e.data._folio==='scroll'&&State.activePageId){
       Editor._scrollCache.set(State.activePageId,e.data.y);
     }
+    // Shortcuts forwarded from the page iframe
+    const frame=document.querySelector('#rendered-view iframe');
+    if(!e.data||!frame||e.source!==frame.contentWindow) return;
+    if(e.data._folio==='zoomWheel'&&Number.isFinite(e.data.d)) ZoomUI.onWheel(e.data.d,e.data.m);
+    else if(e.data._folio==='key'){ if(e.data.key==='\\') SidebarUI.toggle(); else ZoomUI.onKey(e.data.key); }
   });
 
   // Sort menu
