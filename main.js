@@ -76,6 +76,25 @@ ipcMain.handle('save-pdf', async (_, htmlContent, defaultName) => {
   }
 });
 
+// Save a backup where the user chooses. Written to a temp file first so a failed
+// write can never damage an existing backup.
+ipcMain.handle('save-file', async (_, name, data) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || mainWindow, {
+    defaultPath: path.join(app.getPath('documents'), path.basename(name)),
+    filters: [{ name: 'Folio backup', extensions: ['json'] }],
+  });
+  if (canceled || !filePath) return { path: null };
+  const tmp = filePath + '.tmp';
+  try {
+    await fs.writeFile(tmp, Buffer.from(data));
+    await fs.rename(tmp, filePath);
+    return { path: filePath };
+  } catch (e) {
+    await fs.unlink(tmp).catch(() => {});
+    return { error: e.message };
+  }
+});
+
 ipcMain.handle('get-saved-paths', async () => readPaths());
 
 ipcMain.handle('save-paths', async (_, data) => { await writePaths(data); });

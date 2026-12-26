@@ -114,6 +114,30 @@ button{font-family:var(--font-ui);cursor:pointer}
 .sr-empty{padding:18px;text-align:center;color:var(--text-dim);font-size:12px}
 /* ============================================================ MAIN */
 #main{flex:1;display:flex;overflow:hidden}
+#archived-panel{width:360px;max-width:92vw;max-height:70vh;overflow-y:auto}
+.trash-hdr{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);padding:8px 12px 4px}
+.trash-empty{padding:8px 12px;font-size:12px;color:var(--text-dim)}
+.tab.tab-drop-into{background:rgba(74,158,255,.18);box-shadow:inset 0 0 0 2px #4a9eff}
+#backup-btn{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:100%;background:none;border:none;border-left:1px solid var(--border);font-size:14px;color:var(--text-sec);flex-shrink:0}
+#backup-btn:hover{background:var(--bg-hover)}
+#backup-dot{display:none;width:7px;height:7px;border-radius:50%;background:#e09050;position:absolute;top:7px;right:5px}
+#backup-btn.due #backup-dot{display:block}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;max-width:90vw;background:var(--bg-overlay);color:var(--text-pri);border:1px solid var(--border2);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.45);padding:10px 16px;font-size:13px;z-index:3500}
+#toast.hidden{display:none}
+#toast-act{background:none;border:none;color:var(--accent);font-size:13px;font-weight:700}
+#move-list{max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:4px 0}
+.mv-row{padding:5px 12px;font-size:12px;color:var(--text-sec);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-row.nb{color:var(--text-pri);font-weight:600}
+.mv-row:hover{background:var(--bg-hover)}
+.mv-row.sel{background:var(--bg-active);color:var(--text-pri)}
+.mv-row.off{opacity:.35;cursor:default;background:none}
+.dlg-input{width:100%;background:var(--bg-input);border:1px solid var(--border2);color:var(--text-pri);padding:6px 10px;border-radius:var(--radius);font:13px var(--font-ui);outline:none}
+.dlg-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.dlg-text{font-size:13px;color:var(--text-sec);line-height:1.6;white-space:pre-wrap}
+.btn-primary{background:var(--accent)!important;color:#fff!important}
+.tb-btn:disabled{opacity:.4;cursor:default}
+.imp-opt{display:flex;gap:9px;font-size:13px;line-height:1.5;color:var(--text-pri);cursor:pointer}
+.imp-opt small{color:var(--text-sec);font-size:12px}
 /* ============================================================ SIDEBAR */
 #sidebar{width:var(--sidebar-w);background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;position:relative}
 #sidebar-head{padding:8px;border-bottom:1px solid var(--border);flex-shrink:0}
@@ -334,34 +358,63 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
 </head>
 <body>
 
-<div id="nb-delete-modal" class="modal-bd hidden">
-  <div class="modal-card" style="width:380px">
-    <div class="modal-hdr">
-      <span id="nb-del-title">Remove notebook?</span>
-      <button class="modal-x" id="nb-del-x">✕</button>
-    </div>
+<!-- Permanent delete (only reachable from the Trash) -->
+<div id="purge-bd" class="modal-bd hidden">
+  <div class="modal-card" style="width:420px">
+    <div class="modal-hdr"><span>Delete permanently?</span><button class="modal-x" id="purge-x">✕</button></div>
     <div class="modal-body">
-      <p id="nb-del-msg" style="font-size:13px;color:var(--text-sec);line-height:1.6"></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-        <button class="tb-btn" id="nb-del-cancel">Cancel</button>
-        <button class="tb-btn" id="nb-del-archive" style="color:var(--accent);border-color:var(--accent)">Archive</button>
-        <button class="tb-btn" id="nb-del-perm" style="color:#e06060;border-color:#e06060">Delete Permanently</button>
+      <div class="dlg-text" id="purge-msg"></div>
+      <input type="text" class="dlg-input" id="purge-input" autocomplete="off" spellcheck="false" aria-label="Notebook name">
+      <div class="dlg-btns">
+        <button class="tb-btn" id="purge-backup" style="margin-right:auto">💾 Back up first</button>
+        <button class="tb-btn" id="purge-cancel">Cancel</button>
+        <button class="tb-btn" id="purge-ok" style="color:#e06060;border-color:#e06060">Delete Permanently</button>
       </div>
     </div>
   </div>
 </div>
 
+<div id="move-bd" class="modal-bd hidden">
+  <div class="modal-card" style="width:420px">
+    <div class="modal-hdr"><span id="move-title"></span><button class="modal-x" id="move-x">✕</button></div>
+    <div class="modal-body">
+      <input type="text" class="dlg-input" id="move-filter" placeholder="Filter notebooks and pages…" autocomplete="off" spellcheck="false">
+      <div id="move-list"></div>
+      <div class="dlg-text" style="font-size:12px">Pick a notebook to place it at the top level, or a page to place it underneath.</div>
+      <div class="dlg-btns">
+        <button class="tb-btn" id="move-cancel">Cancel</button>
+        <button class="tb-btn btn-primary" id="move-ok">Move</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="import-bd" class="modal-bd hidden">
+  <div class="modal-card">
+    <div class="modal-hdr"><span>Import backup</span><button class="modal-x" id="import-x">✕</button></div>
+    <div class="modal-body">
+      <div class="dlg-text" id="import-info"></div>
+      <label class="imp-opt"><input type="radio" name="imp-mode" value="merge" checked><span>Merge<br><small id="import-merge"></small></span></label>
+      <label class="imp-opt"><input type="radio" name="imp-mode" value="replace"><span>Replace everything<br><small>Go back to exactly what the backup contains. Your current notes are backed up first.</small></span></label>
+      <div class="dlg-btns">
+        <button class="tb-btn" id="import-cancel">Cancel</button>
+        <button class="tb-btn btn-primary" id="import-ok">Import</button>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="import-file" accept=".json,application/json" style="display:none">
+<div id="toast" class="hidden" role="status"><span id="toast-msg"></span><button id="toast-act"></button></div>
+
 <div id="tab-bar">
   <button id="btn-sidebar" aria-label="Toggle sidebar">☰</button>
   <div id="tab-bar-notebooks"></div>
   <button id="btn-add-nb">＋ Notebook</button>
-  <button id="btn-archived" title="Archived notebooks" style="display:none">🗄 <span id="archived-count">0</span></button>
-  <div id="archived-panel" class="hidden">
-    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);padding:8px 12px 4px">Archived Notebooks</div>
-    <div id="archived-list"></div>
-  </div>
+  <button id="btn-archived" title="Trash — restore deleted notebooks and pages">🗑 <span id="archived-count"></span></button>
+  <div id="archived-panel" class="hidden"></div>
   <div class="tab-spacer"></div>
   <span id="save-indicator"></span>
+  <button id="backup-btn">💾<span id="backup-dot"></span></button>
   <button id="storage-btn" title="Data storage settings">📁<span id="storage-dot"></span></button>
   <button id="theme-btn" title="Toggle light / dark theme">🌙</button>
   <div id="search-wrap">
@@ -524,7 +577,8 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
       <div class="stor-btns">
         <button class="tb-btn" id="btn-save-now">💾 Save to Folder</button>
         <button class="tb-btn" id="btn-load-folder">📂 Load from Folder</button>
-        <button class="tb-btn" id="btn-export-zip">⬇ Export All (JSON)</button>
+        <button class="tb-btn" id="btn-backup">💾 Back Up All</button>
+        <button class="tb-btn" id="btn-import">⬆ Import Backup…</button>
       </div>
       <div class="stor-note" id="stor-api-note"></div>
       <div class="stor-status" id="stor-status"></div>
@@ -555,8 +609,9 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
   <div class="ctx-sep"></div>
   <div class="ctx-item" data-action="move-up">Move Up</div>
   <div class="ctx-item" data-action="move-down">Move Down</div>
+  <div class="ctx-item" data-action="move-to">Move to…</div>
   <div class="ctx-sep"></div>
-  <div class="ctx-item danger" data-action="delete">Delete</div>
+  <div class="ctx-item danger" data-action="delete">Move to Trash</div>
 </div>
 
 <div id="nb-ctx-menu">
@@ -565,7 +620,7 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
   <div class="ctx-sep"></div>
   <div class="ctx-item" data-nb-action="rename">Rename…</div>
   <div class="ctx-sep"></div>
-  <div class="ctx-item danger" data-nb-action="delete">Delete</div>
+  <div class="ctx-item danger" data-nb-action="delete">Move to Trash</div>
 </div>
 
 <script>
@@ -594,6 +649,7 @@ const Utils = {
 };
 
 /* ============================================================ STORAGE */
+const TRASH = '__trash__'; // pseudo notebook id that holds deleted pages
 const MAX_DEPTH = 3; // max nesting depth (0 = root, 3 = deepest allowed)
 const KEYS = { notebooks:'folio_v1_nb', pages:'folio_v1_pg', state:'folio_v1_st', attPfx:'folio_v1_att_', prefs:'folio_v1_prefs' };
 const Storage = {
@@ -722,13 +778,14 @@ const FileStore = {
         // Set _ownMod to Infinity during write to block the poller from detecting
         // our own save as an external change (race condition fix)
         FilePoller._ownMod=Infinity;
-        await window.electronAPI.writeJson(this._dataDir,'notebooks.json',State.notebooks);
-        await window.electronAPI.writeJson(this._dataDir,'pages.json',State.pages);
+        const nbOk=await window.electronAPI.writeJson(this._dataDir,'notebooks.json',State.notebooks);
+        const pgOk=await window.electronAPI.writeJson(this._dataDir,'pages.json',State.pages);
         await window.electronAPI.writeJson(this._dataDir,'state.json',{
           activeNotebookId:State.activeNotebookId, activePageId:State.activePageId,
           viewMode:State.viewMode, theme:State.theme, fontSize:State.fontSize
         });
         FilePoller._ownMod=await window.electronAPI.getFileMtime(this._dataDir,'pages.json');
+        if(!nbOk||!pgOk) return false;
         FilePoller._dirty=false;
         return true;
       }catch(e){ console.warn('FileStore.save (electron):',e); return false; }
@@ -772,6 +829,7 @@ const FileStore = {
           State.theme=st.theme||'dark';
           State.fontSize=st.fontSize||15;
         }
+        State.fixActive();
         return !!(nb||pg);
       }catch(e){ console.warn('FileStore.load (electron):',e); return false; }
     }
@@ -793,18 +851,9 @@ const FileStore = {
         State.theme=st.theme||'dark';
         State.fontSize=st.fontSize||15;
       }
+      State.fixActive();
       return !!(nb||pg);
     }catch(e){ console.warn('FileStore.load:',e); return false; }
-  },
-
-  async exportJson(){
-    const data=JSON.stringify({notebooks:State.notebooks,pages:State.pages},null,2);
-    const a=Object.assign(document.createElement('a'),{
-      href:URL.createObjectURL(new Blob([data],{type:'application/json'})),
-      download:'notes-export-'+new Date().toISOString().slice(0,10)+'.json'
-    });
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
   },
 
   dataName(){
@@ -882,6 +931,42 @@ const AttachStore = {
     return localStorage.getItem(KEYS.attPfx+att.id)||null;
   },
 
+  // Raw base64 of an attachment, or null if it can't be read
+  async readB64(att){
+    const dir=this._dir();
+    if(IS_ELECTRON && dir){
+      const b64=await window.electronAPI.readAttachment(dir,this._fname(att));
+      if(b64!=null) return b64;
+    } else if(dir){
+      try{
+        if(await FileStore._perm(dir)){
+          const f=await(await dir.getFileHandle(this._fname(att))).getFile();
+          return await new Promise((res,rej)=>{
+            const r=new FileReader();
+            r.onload=()=>res(r.result.split(',')[1]||''); r.onerror=()=>rej(r.error);
+            r.readAsDataURL(f);
+          });
+        }
+      }catch{}
+    }
+    const url=localStorage.getItem(KEYS.attPfx+att.id);
+    return url==null?null:(url.split(',')[1]||'');
+  },
+
+  async writeB64(att,b64){
+    const dir=this._dir();
+    try{
+      if(IS_ELECTRON && dir) return await window.electronAPI.writeAttachment(dir,this._fname(att),b64);
+      if(dir && await FileStore._perm(dir)){
+        const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+        const ws=await(await dir.getFileHandle(this._fname(att),{create:true})).createWritable();
+        await ws.write(bytes); await ws.close(); return true;
+      }
+      localStorage.setItem(KEYS.attPfx+att.id,`data:${att.type};base64,${b64}`);
+      return true;
+    }catch(e){ console.warn('AttachStore.writeB64:',e); return false; }
+  },
+
   async remove(att){
     const dir=this._dir();
     if(IS_ELECTRON && dir){
@@ -955,10 +1040,7 @@ const State = {
     this.viewMode         = s.viewMode||'rendered';
     this.theme            = s.theme||'dark';
     this.fontSize         = s.fontSize||15;
-    if(!this.notebooks.find(n=>n.id===this.activeNotebookId))
-      this.activeNotebookId = this.notebooks[0]?.id??null;
-    if(this.activePageId && !this.pages.find(p=>p.id===this.activePageId))
-      this.activePageId = null;
+    this.fixActive();
     if(this.notebooks.length===0) this._seed();
   },
 
@@ -1111,6 +1193,21 @@ const State = {
   },
   notebook(id){ return this.notebooks.find(n=>n.id===(id??this.activeNotebookId)) },
   page(id)    { return this.pages.find(p=>p.id===id) },
+  isLive(nbId){ return this.notebooks.some(n=>n.id===nbId&&!n.archived) },
+  // Pages the user can reach, i.e. nothing that is in the Trash
+  livePages(){
+    const dead=new Set([TRASH,...this.notebooks.filter(n=>n.archived).map(n=>n.id)]);
+    return this.pages.filter(p=>!dead.has(p.notebookId));
+  },
+  // Make sure the active notebook/page exist and are not in the Trash
+  fixActive(){
+    if(!this.isLive(this.activeNotebookId)){
+      this.activeNotebookId=this.notebooks.filter(n=>!n.archived).sort((a,b)=>a.order-b.order)[0]?.id??null;
+      this.activePageId=this.activeNotebookId?Pages.roots(this.activeNotebookId)[0]?.id??null:null;
+    } else if(this.activePageId&&this.page(this.activePageId)?.notebookId!==this.activeNotebookId){
+      this.activePageId=null;
+    }
+  },
   activePage(){ return this.page(this.activePageId) },
 };
 
@@ -1146,7 +1243,6 @@ const Notebooks = {
     }
     State.flush(); return true;
   },
-  delete(id){ return this.deletePermanent(id); },
 };
 
 /* ============================================================ PAGES */
@@ -1165,17 +1261,65 @@ const Pages = {
     if(!('modifiedAt' in fields)) pg.modifiedAt=new Date().toISOString();
     State.flush();
   },
-  async delete(id){
-    const pg=State.page(id); if(!pg) return false;
-    const descIds=this._descendants(id);
-    if(!await Dialog.confirm(descIds.length?`Delete "${pg.title}" and its ${descIds.length} sub-page(s)?`:`Delete "${pg.title}"?`)) return false;
-    const ids=new Set([id,...descIds]);
+  siblings(nbId,parentId){
+    return State.pages.filter(p=>p.notebookId===nbId&&(p.parentId||null)===(parentId||null)).sort((a,b)=>a.order-b.order);
+  },
+  // Levels of sub-pages below this page (0 = none)
+  height(id){ return this.children(id).reduce((h,k)=>Math.max(h,1+this.height(k.id)),0) },
+  // Where a page sits now, so it can be put back later
+  place(id){
+    const pg=State.page(id);
+    return {notebookId:pg.notebookId, parentId:pg.parentId||null,
+      index:this.siblings(pg.notebookId,pg.parentId).findIndex(p=>p.id===id)};
+  },
+  // Move a page together with all its sub-pages, within or across notebooks
+  moveTo(id,nbId,parentId,insertBeforeId){
+    const pg=State.page(id);
+    if(!pg||parentId===id||(parentId&&this.isDescendant(parentId,id))) return false;
+    const src=[pg.notebookId,pg.parentId];
+    [id,...this._descendants(id)].forEach(d=>{ State.page(d).notebookId=nbId; });
+    const sibs=this.siblings(nbId,parentId).filter(p=>p.id!==id);
+    pg.parentId=parentId||null;
+    const at=insertBeforeId!=null?sibs.findIndex(p=>p.id===insertBeforeId):-1;
+    sibs.splice(at<0?sibs.length:at,0,pg);
+    sibs.forEach((p,i)=>p.order=i);
+    this.siblings(...src).forEach((p,i)=>p.order=i);
+    State.flush(); return true;
+  },
+  // Put a page back at a remembered place; falls back to the closest place that still exists
+  putBack(id,place){
+    let nbId=place?.notebookId;
+    if(!State.isLive(nbId)) nbId=State.isLive(State.activeNotebookId)?State.activeNotebookId:Notebooks.create('Restored').id;
+    const parent=place?.parentId&&State.page(place.parentId);
+    const parentId=parent&&parent.notebookId===nbId?parent.id:null;
+    const same=place&&nbId===place.notebookId&&parentId===(place.parentId||null);
+    const sibs=this.siblings(nbId,parentId).filter(p=>p.id!==id);
+    this.moveTo(id,nbId,parentId,same?sibs[place.index]?.id??null:null);
+    return nbId;
+  },
+  // Pick another page to show when the active one is about to leave this notebook
+  _leave(id){
+    if(id!==State.activePageId&&!this.isDescendant(State.activePageId,id)) return false;
+    const pg=State.page(id), sibs=this.siblings(pg.notebookId,pg.parentId), i=sibs.findIndex(p=>p.id===id);
+    State.activePageId=pg.parentId||(sibs[i+1]??sibs[i-1])?.id||null;
+    return true;
+  },
+  trash(id){
+    const pg=State.page(id); if(!pg) return;
+    pg.trashFrom=this.place(id); pg.trashedAt=new Date().toISOString();
+    this._leave(id);
+    this.moveTo(id,TRASH,null,null);
+  },
+  restore(id){
+    const pg=State.page(id); if(!pg||pg.notebookId!==TRASH) return null;
+    const from=pg.trashFrom; delete pg.trashFrom; delete pg.trashedAt;
+    return this.putBack(id,from);
+  },
+  deletePermanent(id){
+    const ids=new Set([id,...this._descendants(id)]);
     State.pages.filter(p=>ids.has(p.id)).forEach(p=>(p.attachments||[]).forEach(a=>AttachStore.remove(a)));
     State.pages=State.pages.filter(p=>!ids.has(p.id));
-    if(ids.has(State.activePageId)){
-      State.activePageId=State.pages.filter(p=>p.notebookId===pg.notebookId&&!p.parentId)[0]?.id??null;
-    }
-    State.flush(); return true;
+    State.flush();
   },
   roots(nbId){ return State.pages.filter(p=>p.notebookId===nbId&&!p.parentId).sort((a,b)=>a.order-b.order) },
   children(pid){ return State.pages.filter(p=>p.parentId===pid).sort((a,b)=>a.order-b.order) },
@@ -1214,20 +1358,14 @@ const Pages = {
     const pg=State.page(id); if(!pg||!pg.parentId) return false;
     const parent=State.page(pg.parentId);
     const grandparentId=parent.parentId??null;
-    const parentSibs=State.pages.filter(p=>p.parentId===grandparentId).sort((a,b)=>a.order-b.order);
+    const parentSibs=State.pages.filter(p=>p.parentId===grandparentId&&p.notebookId===pg.notebookId).sort((a,b)=>a.order-b.order);
     const pi=parentSibs.findIndex(s=>s.id===parent.id);
     this.reparent(id,grandparentId,parentSibs[pi+1]?.id??null);
     return true;
   },
   reparent(id,newParentId,insertBeforeId){
-    const pg=State.page(id); if(!pg) return;
-    State.pages.filter(p=>p.parentId===pg.parentId&&p.id!==id).sort((a,b)=>a.order-b.order).forEach((s,i)=>s.order=i);
-    const newSibs=State.pages.filter(p=>p.parentId===newParentId&&p.id!==id).sort((a,b)=>a.order-b.order);
-    const insertAt=insertBeforeId!=null?newSibs.findIndex(s=>s.id===insertBeforeId):newSibs.length;
-    newSibs.splice(insertAt<0?newSibs.length:insertAt,0,pg);
-    newSibs.forEach((s,i)=>s.order=i);
-    pg.parentId=newParentId;
-    State.flush();
+    const pg=State.page(id);
+    return !!pg&&this.moveTo(id,pg.notebookId,newParentId,insertBeforeId);
   },
 };
 
@@ -1577,13 +1715,13 @@ const Search = {
   getBestCompletion(typed){
     const lower=typed.toLowerCase();
     // 1. Shortest page title that starts with typed
-    const titleMatch=State.pages
+    const titleMatch=State.livePages()
       .filter(pg=>pg.title.toLowerCase().startsWith(lower)&&pg.title.length>typed.length)
       .sort((a,b)=>a.title.length-b.title.length)[0];
     if(titleMatch) return titleMatch.title;
     // 2. Most frequent word in all content that starts with typed
     const freq=new Map();
-    for(const pg of State.pages){
+    for(const pg of State.livePages()){
       const text=pg.title+' '+this.extractText(pg);
       for(const w of (text.match(/[a-zA-ZÀ-ɏ]{2,}/g)||[])){
         const wl=w.toLowerCase();
@@ -1618,13 +1756,13 @@ const Search = {
     const hl=s=>Utils.escapeHtml(s).replace(new RegExp(safeQ,'gi'),m=>`<mark>${m}</mark>`);
 
     // Title match candidates (up to 8)
-    const titleHits=State.pages
+    const titleHits=State.livePages()
       .filter(pg=>pg.title.toLowerCase().includes(lower))
       .slice(0,8);
 
     // Full content search across all pages
     const groups=new Map();
-    for(const pg of State.pages){
+    for(const pg of State.livePages()){
       const plain=this.extractText(pg);
       const lp=plain.toLowerCase();
       const inTitle=pg.title.toLowerCase().includes(lower);
@@ -1970,7 +2108,7 @@ const UI = {
       el.className='tab'+(nb.id===State.activeNotebookId?' active':'');
       el.dataset.nbId=nb.id;
       el.innerHTML=`<span class="tab-name" title="${Utils.escapeHtml(nb.name)}">${Utils.escapeHtml(nb.name)}</span>
-                    <button class="tab-x" title="Archive or delete…">×</button>`;
+                    <button class="tab-x" title="Move to Trash">×</button>`;
       el.addEventListener('click',e=>{
         if(e.target.classList.contains('tab-x')) return;
         if(nb.id===State.activeNotebookId) return;
@@ -1984,40 +2122,53 @@ const UI = {
         if(name?.trim()){Notebooks.rename(nb.id,name.trim());this.renderTabs();}
       });
       el.querySelector('.tab-x').addEventListener('click',e=>{
-        e.stopPropagation(); NbDeleteDialog.show(nb);
+        e.stopPropagation(); Actions.trashNotebook(nb.id);
       });
       el.addEventListener('contextmenu',e=>{e.preventDefault();NbCtxMenu.show(e,nb);});
+      // Drop a page here to move it (and its sub-pages) into this notebook
+      const canDrop=()=>UI._drag.type==='page'&&State.page(UI._drag.id)?.notebookId!==nb.id;
+      el.addEventListener('dragover',e=>{ if(canDrop()){ e.preventDefault(); UI._clearDropUI(); el.classList.add('tab-drop-into'); } });
+      el.addEventListener('dragleave',()=>el.classList.remove('tab-drop-into'));
+      el.addEventListener('drop',e=>{
+        if(!canDrop()) return;
+        e.preventDefault();
+        const id=UI._drag.id; UI._drag={id:null,type:null}; UI._dropTarget=null; UI._clearDropUI();
+        Actions.movePage(id,nb.id,null);
+      });
       bar.appendChild(el);
     });
-    // Update archived button
-    const archived=State.notebooks.filter(n=>n.archived);
-    const btn=document.getElementById('btn-archived');
-    btn.style.display=archived.length?'':'none';
-    document.getElementById('archived-count').textContent=archived.length;
+    const n=State.notebooks.filter(n=>n.archived).length+Pages.roots(TRASH).length;
+    document.getElementById('archived-count').textContent=n||'';
+    if(!document.getElementById('archived-panel').classList.contains('hidden')) this.renderTrash();
+    Backup.refreshDot();
   },
 
-  renderArchived(){
-    const archived=State.notebooks.filter(n=>n.archived).sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));
-    const list=document.getElementById('archived-list');
-    if(!archived.length){list.innerHTML='<div style="padding:8px 12px;font-size:12px;color:var(--text-dim)">None</div>';return;}
-    list.innerHTML=archived.map(nb=>`
+  renderTrash(){
+    const esc=Utils.escapeHtml, plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+    const nbs=State.notebooks.filter(n=>n.archived).sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));
+    const pgs=Pages.roots(TRASH).sort((a,b)=>new Date(b.trashedAt)-new Date(a.trashedAt));
+    const row=(kind,id,name,detail,date)=>`
       <div class="arch-item">
-        <span class="arch-name" title="${Utils.escapeHtml(nb.name)}">📓 ${Utils.escapeHtml(nb.name)}</span>
-        <span class="arch-date">${Utils.formatDate(nb.archivedAt)}</span>
-        <button class="arch-restore" data-nb-restore="${nb.id}">Restore</button>
-        <button class="arch-del" data-nb-perm="${nb.id}" title="Delete permanently">🗑</button>
-      </div>`).join('');
-    list.querySelectorAll('[data-nb-restore]').forEach(btn=>
-      btn.addEventListener('click',()=>{
-        Notebooks.restore(btn.dataset.nbRestore);
-        UI.renderAll(); UI.renderArchived();
-      }));
-    list.querySelectorAll('[data-nb-perm]').forEach(btn=>
-      btn.addEventListener('click',async()=>{
-        const nb=State.notebook(btn.dataset.nbPerm);
-        if(!nb||!await Dialog.confirm(`Permanently delete "${nb.name}" and ALL its pages?`)) return;
-        Notebooks.deletePermanent(nb.id); UI.renderAll(); UI.renderArchived();
-      }));
+        <span class="arch-name" title="${esc(name)}">${kind==='nb'?'📓':'📄'} ${esc(name)}</span>
+        <span class="arch-date">${detail?esc(detail)+' · ':''}${esc(Utils.formatDate(date))}</span>
+        <button class="arch-restore" data-kind="${kind}" data-id="${esc(id)}">Restore</button>
+        <button class="arch-del" data-kind="${kind}" data-id="${esc(id)}" title="Delete permanently…">🗑</button>
+      </div>`;
+    const panel=document.getElementById('archived-panel');
+    panel.innerHTML=
+      (nbs.length?'<div class="trash-hdr">Notebooks</div>'+nbs.map(n=>row('nb',n.id,n.name,plural(State.pages.filter(p=>p.notebookId===n.id).length,'page'),n.archivedAt)).join(''):'')+
+      (pgs.length?'<div class="trash-hdr">Pages</div>'+pgs.map(p=>{ const k=Pages._descendants(p.id).length; return row('pg',p.id,p.title||'Untitled Page',k?'+'+plural(k,'sub-page'):'',p.trashedAt); }).join(''):'')+
+      (nbs.length||pgs.length?'<div class="trash-empty">Items stay here until you delete them.</div>':'<div class="trash-empty">Trash is empty.</div>');
+    panel.querySelectorAll('.arch-restore').forEach(b=>b.addEventListener('click',e=>{
+      e.stopPropagation(); // the row disappears on re-render; keep the panel open
+      Editor.saveNow();
+      const {kind,id}=b.dataset;
+      const nbId=kind==='nb'?(Notebooks.restore(id),id):Pages.restore(id);
+      if(nbId) Toast.show(kind==='nb'?`Restored "${State.notebook(nbId).name}"`:`Restored to "${State.notebook(nbId).name}"`);
+      const had=State.activePageId; State.fixActive(); State.flush();
+      UI.renderAll(); if(State.activePageId!==had) Editor.loadPage(State.activePageId);
+    }));
+    panel.querySelectorAll('.arch-del').forEach(b=>b.addEventListener('click',()=>PurgeDialog.show(b.dataset.kind,b.dataset.id)));
   },
 
   _sortPages(arr){
@@ -2088,7 +2239,7 @@ const UI = {
   _clearDropUI(){
     document.getElementById('drop-indicator').style.display='none';
     document.querySelectorAll('.tree-row.drop-target').forEach(r=>r.classList.remove('drop-target'));
-    document.querySelectorAll('.tab.tab-drop-before,.tab.tab-drop-after').forEach(t=>t.classList.remove('tab-drop-before','tab-drop-after'));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('tab-drop-before','tab-drop-after','tab-drop-into'));
   },
   _attachPageDrag(row,pg,depth){
     row.addEventListener('dragstart',e=>{
@@ -2138,7 +2289,7 @@ const UI = {
         Pages.update(targetId,{collapsed:false,modifiedAt:targetPg.modifiedAt});
       } else {
         newParentId=targetPg.parentId??null;
-        const sibs=State.pages.filter(p=>p.parentId===newParentId).sort((a,b)=>a.order-b.order);
+        const sibs=State.pages.filter(p=>p.parentId===newParentId&&p.notebookId===targetPg.notebookId).sort((a,b)=>a.order-b.order);
         const ti=sibs.findIndex(s=>s.id===targetId);
         insertBeforeId=zone==='after'?(sibs[ti+1]?.id??null):targetId;
       }
@@ -2231,13 +2382,13 @@ const CtxMenu = {
     } else if(action==='unindent'){ if(Pages.unindent(pg.id)){Editor.saveNow();UI.renderAll();}
     } else if(action==='move-up'){ Pages.move(pg.id,'up'); UI.renderSidebar();
     } else if(action==='move-down'){ Pages.move(pg.id,'down'); UI.renderSidebar();
-    } else if(action==='delete'){
-      if(await Pages.delete(pg.id)){UI.renderSidebar();Editor.loadPage(State.activePageId);}
+    } else if(action==='move-to'){ MoveDialog.show(pg.id);
+    } else if(action==='delete'){ Actions.trashPage(pg.id);
     }
   }
 };
 
-/* ============================================================ NOTEBOOK CONTEXT MENU */
+/* ============================================================ PAGE LINKS */
 function pageLink(pageId){
   const url=new URL(location.href);
   url.hash='page='+pageId;
@@ -2269,36 +2420,374 @@ function flashSynced(){
   _saveIndTimer=setTimeout(()=>el.classList.remove('show'),2000);
 }
 
-/* ============================================================ NOTEBOOK DELETE DIALOG */
-const NbDeleteDialog = {
-  _nb:null,
-  show(nb){
-    this._nb=nb;
-    const pageCount=State.pages.filter(p=>p.notebookId===nb.id).length;
-    document.getElementById('nb-del-title').textContent=`Remove "${nb.name}"?`;
-    document.getElementById('nb-del-msg').innerHTML=
-      `<strong>Archive</strong> hides it from the tab bar but keeps all ${pageCount} page(s) — you can restore it anytime.<br><br>`+
-      `<strong>Delete Permanently</strong> removes the notebook and all its pages forever.`;
-    document.getElementById('nb-delete-modal').classList.remove('hidden');
+/* ============================================================ TOAST */
+const Toast = {
+  _t:null, _fn:null,
+  show(msg,label,fn){
+    document.getElementById('toast-msg').textContent=msg;
+    const b=document.getElementById('toast-act');
+    b.textContent=label||''; b.style.display=label?'':'none'; this._fn=fn||null;
+    document.getElementById('toast').classList.remove('hidden');
+    clearTimeout(this._t); this._t=setTimeout(()=>this.hide(),label?10000:5000);
   },
-  hide(){ document.getElementById('nb-delete-modal').classList.add('hidden'); this._nb=null; },
-  doArchive(){
-    const nb=this._nb; this.hide(); if(!nb) return;
-    Notebooks.archive(nb.id); UI.renderAll(); Editor.loadPage(State.activePageId);
+  hide(){ clearTimeout(this._t); this._fn=null; document.getElementById('toast').classList.add('hidden'); },
+  act(){ const fn=this._fn; this.hide(); fn?.(); },
+};
+
+/* ============================================================ TRASH + MOVE ACTIONS (all undoable) */
+const Actions = {
+  _name(id){
+    const pg=State.page(id), n=Pages._descendants(id).length;
+    return `"${pg.title||'Untitled Page'}"`+(n?` and ${n} sub-page${n>1?'s':''}`:'');
   },
-  async doPerm(){
-    const nb=this._nb; this.hide(); if(!nb) return;
-    if(!await Dialog.confirm(`Permanently delete "${nb.name}" and ALL its pages? This cannot be undone.`)) return;
-    Notebooks.deletePermanent(nb.id); UI.renderAll(); Editor.loadPage(State.activePageId);
+  // Run a change, then refresh the screen; reload the page only if another one became active
+  _run(fn){
+    Editor.saveNow();
+    const before=State.activePageId;
+    fn();
+    State.flush(); UI.renderAll();
+    if(State.activePageId!==before) Editor.loadPage(State.activePageId);
+  },
+  _goBack(active){
+    if(State.page(active.page)&&State.isLive(active.nb)&&State.page(active.page).notebookId===active.nb){
+      State.activeNotebookId=active.nb; State.activePageId=active.page;
+    }
+  },
+  _active(){ return {nb:State.activeNotebookId,page:State.activePageId}; },
+
+  trashNotebook(id){
+    const nb=State.notebooks.find(n=>n.id===id); if(!nb) return;
+    const was=this._active();
+    this._run(()=>Notebooks.archive(id));
+    Toast.show(`Moved "${nb.name}" to Trash`,'Undo',()=>this._run(()=>{
+      if(!Notebooks.restore(id)) return;
+      if(was.nb===id){ State.activeNotebookId=id; State.activePageId=null; }
+      this._goBack(was);
+    }));
+  },
+  trashPage(id){
+    if(!State.page(id)) return;
+    const was=this._active(), name=this._name(id);
+    this._run(()=>Pages.trash(id));
+    Toast.show(`Moved ${name} to Trash`,'Undo',()=>this._run(()=>{ if(Pages.restore(id)) this._goBack(was); }));
+  },
+  movePage(id,nbId,parentId){
+    const pg=State.page(id); if(!pg) return;
+    const was=this._active(), from=Pages.place(id), name=this._name(id);
+    this._run(()=>{
+      if(nbId!==pg.notebookId) Pages._leave(id);
+      Pages.moveTo(id,nbId,parentId,null);
+      if(parentId) State.page(parentId).collapsed=false;
+    });
+    Toast.show(`Moved ${name} to "${State.notebook(nbId).name}"`,'Undo',()=>this._run(()=>{
+      const p=State.page(id); if(!p||p.notebookId===TRASH) return;
+      Pages.putBack(id,from); this._goBack(was);
+    }));
   },
 };
 
+/* ============================================================ MOVE DIALOG */
+const MoveDialog = {
+  _id:null, _sel:null,
+  show(id){
+    this._id=id; this._sel=null;
+    document.getElementById('move-title').textContent='Move '+Actions._name(id);
+    const f=document.getElementById('move-filter'); f.value='';
+    this.render();
+    document.getElementById('move-bd').classList.remove('hidden');
+    setTimeout(()=>f.focus(),30);
+  },
+  hide(){ document.getElementById('move-bd').classList.add('hidden'); this._id=null; },
+  render(){
+    const pg=State.page(this._id); if(!pg) return;
+    const q=document.getElementById('move-filter').value.trim().toLowerCase();
+    const list=document.getElementById('move-list'); list.innerHTML='';
+    const h=Pages.height(pg.id);
+    const add=(text,cls,depth,nbId,parentId,off)=>{
+      if(q&&!text.toLowerCase().includes(q)) return;
+      const el=document.createElement('div');
+      const sel=this._sel&&this._sel.nbId===nbId&&this._sel.parentId===parentId;
+      el.className='mv-row '+cls+(off?' off':'')+(sel?' sel':'');
+      el.style.paddingLeft=(12+depth*16)+'px'; el.textContent=text;
+      if(off) el.title=off;
+      else{
+        el.addEventListener('click',()=>{ this._sel={nbId,parentId}; this.render(); });
+        el.addEventListener('dblclick',()=>this.ok());
+      }
+      list.appendChild(el);
+    };
+    const walk=(p,depth)=>{
+      const own=p.id===pg.id||Pages.isDescendant(p.id,pg.id);
+      add(p.title||'Untitled Page','',depth+1,p.notebookId,p.id,
+        own?'This is the page being moved':p.id===pg.parentId?'Already here':depth+1+h>MAX_DEPTH?'Too many levels of sub-pages':'');
+      Pages.children(p.id).forEach(k=>walk(k,depth+1));
+    };
+    State.notebooks.filter(n=>!n.archived).sort((a,b)=>a.order-b.order).forEach(nb=>{
+      add('📓 '+nb.name,'nb',0,nb.id,null,nb.id===pg.notebookId&&!pg.parentId?'Already here':'');
+      Pages.roots(nb.id).forEach(p=>walk(p,0));
+    });
+    if(!list.children.length) list.innerHTML='<div class="trash-empty">No matches.</div>';
+    document.getElementById('move-ok').disabled=!this._sel;
+  },
+  ok(){
+    const id=this._id, t=this._sel; if(!id||!t) return;
+    this.hide(); Actions.movePage(id,t.nbId,t.parentId);
+  },
+};
+
+/* ============================================================ PERMANENT DELETE (from the Trash only) */
+const PurgeDialog = {
+  _kind:null, _id:null, _name:null,
+  show(kind,id){
+    const item=kind==='nb'?State.notebooks.find(n=>n.id===id):State.page(id); if(!item) return;
+    this._kind=kind; this._id=id; this._name=kind==='nb'?item.name.trim():null;
+    const pages=kind==='nb'?State.pages.filter(p=>p.notebookId===id):[id,...Pages._descendants(id)].map(x=>State.page(x));
+    const atts=pages.reduce((n,p)=>n+(p.attachments?.length||0),0);
+    document.getElementById('purge-msg').textContent=
+      `"${kind==='nb'?item.name:item.title||'Untitled Page'}" — ${pages.length} page(s) and ${atts} attachment(s) will be erased. This cannot be undone.`+
+      (kind==='nb'?`\n\nType the notebook name to confirm:`:'');
+    const inp=document.getElementById('purge-input');
+    inp.value=''; inp.placeholder=this._name||''; inp.style.display=kind==='nb'?'':'none';
+    this.check();
+    document.getElementById('purge-bd').classList.remove('hidden');
+    setTimeout(()=>(kind==='nb'?inp:document.getElementById('purge-cancel')).focus(),30);
+  },
+  hide(){ document.getElementById('purge-bd').classList.add('hidden'); this._id=null; },
+  _confirmed(){ return this._kind==='pg'||document.getElementById('purge-input').value.trim()===this._name; },
+  check(){ document.getElementById('purge-ok').disabled=!this._confirmed(); },
+  ok(){
+    const id=this._id; if(!id||!this._confirmed()) return;
+    const kind=this._kind; this.hide(); Toast.hide();
+    // Only ever erase something that is still in the Trash (it may have been restored in another window)
+    if(kind==='nb'){ if(State.notebooks.find(n=>n.id===id)?.archived) Notebooks.deletePermanent(id); }
+    else if(State.page(id)?.notebookId===TRASH) Pages.deletePermanent(id);
+    UI.renderAll();
+  },
+};
+
+/* ============================================================ BACKUP + IMPORT */
+const Backup = {
+  MAX_ATT: 300*1024*1024, // base64 chars; a much larger file could not be read back as one JSON string
+  _data:null, _busy:false,
+
+  refreshDot(){
+    const last=Prefs.get('lastBackup',null);
+    const since=last?Date.parse(last):State.pages.reduce((t,p)=>Math.min(t,Date.parse(p.createdAt)||t),Date.now());
+    const btn=document.getElementById('backup-btn');
+    btn.classList.toggle('due',Date.now()-since>7*86400000);
+    btn.title='Back up everything to one file\n'+(last?'Last backup: '+new Date(last).toLocaleString():'No backup yet')+'\nTo restore, open 📁 → Import Backup';
+  },
+
+  async _build(){
+    Editor.saveNow();
+    const notebooks=State.notebooks, pages=State.pages, missing=[], parts=[];
+    const now=new Date();
+    const head=JSON.stringify({app:'folio',kind:'backup',version:1,createdAt:now.toISOString(),notebooks,pages});
+    parts.push(head.slice(0,-1),',"attachments":{');
+    let total=0, first=true;
+    for(const pg of pages) for(const a of pg.attachments||[]){
+      let b64=null; try{ b64=await AttachStore.readB64(a); }catch{}
+      if(b64==null||total+b64.length>this.MAX_ATT){ missing.push(`${a.name} (${pg.title||'Untitled Page'})`); continue; }
+      total+=b64.length;
+      parts.push((first?'':',')+JSON.stringify(a.id)+':',JSON.stringify(b64)); first=false;
+    }
+    parts.push('}}');
+    const p=n=>String(n).padStart(2,'0');
+    const stamp=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}`;
+    return {blob:new Blob(parts,{type:'application/json'}),stamp,missing};
+  },
+
+  // Returns true once saved, false if the user cancelled; throws on failure
+  async _save(blob,name){
+    if(IS_ELECTRON){
+      const r=await window.electronAPI.saveFile(name,await blob.arrayBuffer());
+      if(r.error) throw new Error(r.error);
+      return !!r.path;
+    }
+    const url=URL.createObjectURL(blob);
+    const a=Object.assign(document.createElement('a'),{href:url,download:name});
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    return true;
+  },
+
+  async run(prefix='folio-backup'){
+    if(this._busy) return false;
+    this._busy=true;
+    try{
+      const {blob,stamp,missing}=await this._build(), name=`${prefix}-${stamp}.json`;
+      if(!await this._save(blob,name)) return false;
+      Prefs.set('lastBackup',new Date().toISOString()); this.refreshDot();
+      Toast.show(IS_ELECTRON?'Backup saved ✓':`Backup downloaded: ${name}`);
+      if(missing.length) await Dialog.info(`The backup is saved, but ${missing.length} attachment(s) could not be included:\n\n`+this._list(missing));
+      return name;
+    }catch(e){
+      await Dialog.info('Backup failed: '+e.message); return false;
+    }finally{ this._busy=false; }
+  },
+  _list(a){ return a.slice(0,12).map(x=>'• '+x).join('\n')+(a.length>12?`\n…and ${a.length-12} more`:''); },
+
+  /* ---- import ---- */
+  // Rebuild everything from known, checked fields: the file is untrusted input
+  _parse(text){
+    let raw; try{ raw=JSON.parse(text); }catch{ throw new Error('This file is not valid JSON. It may be damaged or incomplete.'); }
+    if(!raw||!Array.isArray(raw.notebooks)||!Array.isArray(raw.pages)) throw new Error('This is not a Folio backup file.');
+    if(raw.version>1) throw new Error('This backup was made by a newer version of Folio. Please update Folio first.');
+    const okId=v=>typeof v==='string'&&/^[\w-]{1,80}$/.test(v), str=v=>typeof v==='string'?v:'';
+    const num=v=>Number.isFinite(v)?v:0, now=new Date().toISOString();
+    const iso=v=>typeof v==='string'&&!isNaN(Date.parse(v))?new Date(v).toISOString():now;
+    const nbs=new Map(), pgs=new Map(), bad=()=>{ throw new Error('This backup file is damaged, so nothing was imported.'); };
+    for(const n of raw.notebooks){
+      if(!n||!okId(n.id)||n.id===TRASH) bad();
+      const nb={id:n.id,name:str(n.name)||'Untitled',order:num(n.order),createdAt:iso(n.createdAt)};
+      if(n.archived){ nb.archived=true; nb.archivedAt=iso(n.archivedAt); }
+      nbs.set(nb.id,nb);
+    }
+    for(const p of raw.pages){
+      if(!p||!okId(p.id)||!okId(p.notebookId)) bad();
+      const pg={id:p.id,notebookId:p.notebookId,parentId:okId(p.parentId)?p.parentId:null,title:str(p.title),content:str(p.content),
+        contentType:['html','markdown','text'].includes(p.contentType)?p.contentType:'markdown',order:num(p.order),collapsed:!!p.collapsed,
+        attachments:(Array.isArray(p.attachments)?p.attachments:[]).filter(a=>a&&okId(a.id)).map(a=>({id:a.id,name:str(a.name)||'file',
+          size:num(a.size),type:str(a.type)||'application/octet-stream',addedAt:iso(a.addedAt)})),
+        createdAt:iso(p.createdAt),modifiedAt:iso(p.modifiedAt)};
+      if(p.trashedAt){
+        const f=p.trashFrom||{};
+        pg.trashedAt=iso(p.trashedAt);
+        pg.trashFrom={notebookId:okId(f.notebookId)?f.notebookId:null,parentId:okId(f.parentId)?f.parentId:null,index:num(f.index)};
+      }
+      pgs.set(pg.id,pg);
+    }
+    if(!nbs.size) throw new Error('This backup contains no notebooks.');
+    const files=new Map();
+    if(raw.attachments&&typeof raw.attachments==='object')
+      for(const [id,b] of Object.entries(raw.attachments)) if(okId(id)&&typeof b==='string'&&/^[A-Za-z0-9+/]*={0,2}$/.test(b)) files.set(id,b);
+    return {date:raw.createdAt?iso(raw.createdAt):null,notebooks:[...nbs.values()],pages:[...pgs.values()],files};
+  },
+
+  // Repair links between pages and notebooks, and number siblings 0..n
+  _tidy(notebooks,pages){
+    const nbIds=new Set([TRASH,...notebooks.map(n=>n.id)]), byId=new Map(pages.map(p=>[p.id,p]));
+    const lost=pages.filter(p=>!nbIds.has(p.notebookId));
+    if(lost.length){
+      const nb={id:'nb_'+Utils.uuid(),name:'Recovered pages',order:notebooks.length,createdAt:new Date().toISOString()};
+      notebooks.push(nb); lost.forEach(p=>p.notebookId=nb.id);
+    }
+    pages.forEach(p=>{ if(p.parentId&&byId.get(p.parentId)?.notebookId!==p.notebookId) p.parentId=null; });
+    pages.forEach(p=>{ // break parent loops
+      const seen=new Set(); let c=p;
+      while(c?.parentId){ if(seen.has(c.id)){ c.parentId=null; break; } seen.add(c.id); c=byId.get(c.parentId); }
+    });
+    const groups=new Map();
+    pages.forEach(p=>{ const k=p.notebookId+'|'+(p.parentId||''); groups.has(k)?groups.get(k).push(p):groups.set(k,[p]); });
+    groups.forEach(g=>g.sort((a,b)=>a.order-b.order).forEach((p,i)=>p.order=i));
+    return {notebooks,pages};
+  },
+
+  // Add what is missing; when a page exists on both sides keep the newer text, at its current location
+  _merge(d){
+    const notebooks=State.notebooks.map(n=>({...n})), pages=State.pages.map(p=>({...p}));
+    const nbIds=new Set(notebooks.map(n=>n.id)), byId=new Map(pages.map(p=>[p.id,p]));
+    const newNbs=d.notebooks.filter(n=>!nbIds.has(n.id)).sort((a,b)=>a.order-b.order);
+    const top=notebooks.reduce((m,n)=>Math.max(m,n.order+1),0);
+    newNbs.forEach((n,i)=>notebooks.push({...n,order:top+i}));
+    let added=0, updated=0;
+    for(const p of d.pages){
+      const cur=byId.get(p.id);
+      if(!cur){ pages.push({...p}); added++; }
+      else if(Date.parse(p.modifiedAt)>(Date.parse(cur.modifiedAt)||0)){
+        const have=new Set(p.attachments.map(a=>a.id));
+        Object.assign(cur,{title:p.title,content:p.content,contentType:p.contentType,modifiedAt:p.modifiedAt,
+          attachments:[...p.attachments,...(cur.attachments||[]).filter(a=>!have.has(a.id))]});
+        updated++;
+      }
+    }
+    return {...this._tidy(notebooks,pages),addedNbs:newNbs.length,added,updated};
+  },
+
+  async pick(file){
+    try{
+      if(file.size>500*1024*1024) throw new Error('This file is too large to be a Folio backup.');
+      Editor.saveNow();
+      const d=this._data=this._parse(await file.text());
+      const atts=d.pages.reduce((n,p)=>n+p.attachments.length,0), m=this._merge(d);
+      const got=d.pages.reduce((n,p)=>n+p.attachments.filter(a=>d.files.has(a.id)).length,0);
+      document.getElementById('import-info').textContent=
+        `${file.name}\n${d.date?'Made on '+new Date(d.date).toLocaleString():'Older export (no date)'}\n`+
+        `${d.notebooks.length} notebook(s) · ${d.pages.length} page(s) · ${atts} attachment(s)`+(got<atts?`\n⚠ ${atts-got} attachment(s) are not in this file.`:'');
+      document.getElementById('import-merge').textContent=
+        `Adds ${m.addedNbs} missing notebook(s) and ${m.added} missing page(s), and updates ${m.updated} page(s) that are newer in the backup. Nothing is removed.`;
+      document.querySelector('[name=imp-mode][value=merge]').checked=true;
+      StorageUI.close();
+      document.getElementById('import-bd').classList.remove('hidden');
+    }catch(e){ this._data=null; await Dialog.info(e.message); }
+  },
+  hide(){ document.getElementById('import-bd').classList.add('hidden'); this._data=null; },
+
+  async ok(){
+    const d=this._data; if(!d||this._busy) return;
+    const replace=document.querySelector('[name=imp-mode]:checked').value==='replace';
+    this.hide();
+    if(replace){
+      const name=await this.run('folio-before-import');
+      if(!name){ Toast.show('Import cancelled — your notes were not changed.'); return; }
+      if(!await Dialog.confirm((IS_ELECTRON?'Your current notes were backed up.':`A safety copy was downloaded as ${name}. Please check that it is in your Downloads folder.`)+
+        '\n\nReplace ALL current notes with the backup?')) return;
+    }
+    Editor.saveNow();
+    try{
+      const plan=replace?this._tidy(d.notebooks,d.pages):this._merge(d);
+      await this._commit(plan);
+      const inBackup=new Set(d.pages.map(p=>p.id));
+      const failed=await this._writeFiles(plan.pages.filter(p=>inBackup.has(p.id)),d.files);
+      Toast.show(replace?'Backup restored ✓':`Imported: ${plan.added} page(s) added, ${plan.updated} updated`);
+      if(failed.length) await Dialog.info(`Your notes were imported, but ${failed.length} attachment(s) could not be restored:\n\n${this._list(failed)}`+
+        (AttachStore._dir()?'':'\n\nLink a data folder (📁), then import this backup again with Merge.'));
+    }catch(e){ await Dialog.info('Import failed: '+e.message+'\n\nYour notes were not changed.'); }
+  },
+
+  // Swap in the new data only if it can really be stored; otherwise put the old data back
+  async _commit({notebooks,pages}){
+    const old=[State.notebooks,State.pages,State.activeNotebookId,State.activePageId];
+    State.notebooks=notebooks; State.pages=pages; State.fixActive();
+    let stored=true;
+    try{
+      localStorage.setItem(KEYS.notebooks,JSON.stringify(notebooks));
+      localStorage.setItem(KEYS.pages,JSON.stringify(pages));
+    }catch{ stored=false; Storage.save(KEYS.notebooks,old[0]); Storage.save(KEYS.pages,old[1]); }
+    const linked=FileStore.isLinked(), inFolder=linked&&await FileStore.save();
+    if(State.pages!==pages){ // the user chose "Load Latest" in the conflict dialog
+      Storage.save(KEYS.notebooks,State.notebooks); Storage.save(KEYS.pages,State.pages);
+      throw new Error('the newer version in your data folder was loaded instead');
+    }
+    if(linked?!inFolder:!stored){
+      [State.notebooks,State.pages,State.activeNotebookId,State.activePageId]=old;
+      Storage.save(KEYS.notebooks,old[0]); Storage.save(KEYS.pages,old[1]);
+      if(linked) await FileStore.save();
+      throw new Error(linked?'could not write to your data folder':'the backup is too large for browser storage — link a data folder (📁) first');
+    }
+    Storage.save(KEYS.state,{activeNotebookId:State.activeNotebookId,activePageId:State.activePageId,
+      viewMode:State.viewMode,theme:State.theme,fontSize:State.fontSize});
+    UI.renderAll(); Editor.loadPage(State.activePageId);
+  },
+
+  async _writeFiles(pages,files){
+    const failed=[];
+    for(const pg of pages) for(const a of pg.attachments||[]){
+      let have=null; try{ have=await AttachStore.readB64(a); }catch{}
+      if(have!=null) continue;
+      if(!files.has(a.id)||!await AttachStore.writeB64(a,files.get(a.id))) failed.push(`${a.name} (${pg.title||'Untitled Page'})`);
+    }
+    return failed;
+  },
+};
+
+/* ============================================================ NOTEBOOK CONTEXT MENU */
 const NbCtxMenu = {
   _target:null,
   show(e,nb){
     this._target=nb; CtxMenu.hide();
     const m=document.getElementById('nb-ctx-menu');
-    const sorted=[...State.notebooks].sort((a,b)=>a.order-b.order);
+    const sorted=State.notebooks.filter(n=>!n.archived).sort((a,b)=>a.order-b.order);
     const idx=sorted.findIndex(n=>n.id===nb.id);
     m.querySelector('[data-nb-action="move-left"]').style.display=idx>0?'':'none';
     m.querySelector('[data-nb-action="move-right"]').style.display=idx<sorted.length-1?'':'none';
@@ -2309,7 +2798,7 @@ const NbCtxMenu = {
   async handle(action){
     const nb=this._target; this.hide(); if(!nb) return;
     if(action==='move-left'||action==='move-right'){
-      const sorted=[...State.notebooks].sort((a,b)=>a.order-b.order);
+      const sorted=State.notebooks.filter(n=>!n.archived).sort((a,b)=>a.order-b.order);
       const idx=sorted.findIndex(n=>n.id===nb.id);
       const swap=action==='move-left'?idx-1:idx+1;
       if(swap<0||swap>=sorted.length) return;
@@ -2319,7 +2808,7 @@ const NbCtxMenu = {
       const name=await Dialog.prompt('Rename notebook:',nb.name);
       if(name?.trim()){Notebooks.rename(nb.id,name.trim());UI.renderTabs();}
     } else if(action==='delete'){
-      NbDeleteDialog.show(nb);
+      Actions.trashNotebook(nb.id);
     }
   }
 };
@@ -2565,18 +3054,20 @@ const AttachUI = {
 const Dialog = {
   _resolve:null, _isPrompt:false, _alertT:null,
 
-  _show(msg, isPrompt, def=''){
+  _show(msg, isPrompt, def='', infoOnly=false){
     return new Promise(res=>{
+      document.getElementById('dlg-cancel-btn').style.display=infoOnly?'none':'';
       this._resolve=res; this._isPrompt=isPrompt;
       document.getElementById('dlg-msg').textContent=msg;
       const inp=document.getElementById('dlg-input');
       inp.style.display=isPrompt?'block':'none';
       if(isPrompt){ inp.value=def; setTimeout(()=>{inp.focus();inp.select();},30); }
-      else document.getElementById('dlg-ok-btn').focus();
       document.getElementById('dlg-bd').classList.remove('hidden');
+      if(!isPrompt) document.getElementById('dlg-ok-btn').focus();
     });
   },
   confirm(msg){ return this._show(msg,false); },
+  info(msg){ return this._show(msg,false,'',true); },
   prompt(msg,def){ return this._show(msg,true,def); },
   alert(msg){
     const el=document.getElementById('save-indicator');
@@ -2626,10 +3117,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(FileStore.isLinked()) FilePoller.start();
   const fromFile=await FileStore.load();
   if(fromFile){
-    if(!State.notebooks.find(n=>n.id===State.activeNotebookId))
-      State.activeNotebookId=State.notebooks[0]?.id??null;
-    if(State.activePageId&&!State.pages.find(p=>p.id===State.activePageId))
-      State.activePageId=null;
     Storage.save(KEYS.notebooks,State.notebooks);
     Storage.save(KEYS.pages,State.pages);
     Storage.save(KEYS.state,{activeNotebookId:State.activeNotebookId,activePageId:State.activePageId,
@@ -2667,30 +3154,33 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(hashMatch){
     const targetId=hashMatch[1];
     const pg=State.pages.find(p=>p.id===targetId);
-    if(pg){
+    if(pg&&State.isLive(pg.notebookId)){
       State.activeNotebookId=pg.notebookId;
       State.activePageId=pg.id;
       State.flush();
     }
   }
 
-  // Notebook delete dialog
-  document.getElementById('nb-del-x').addEventListener('click',()=>NbDeleteDialog.hide());
-  document.getElementById('nb-del-cancel').addEventListener('click',()=>NbDeleteDialog.hide());
-  document.getElementById('nb-del-archive').addEventListener('click',()=>NbDeleteDialog.doArchive());
-  document.getElementById('nb-del-perm').addEventListener('click',()=>NbDeleteDialog.doPerm());
-  document.getElementById('nb-delete-modal').addEventListener('click',e=>{
-    if(e.target===document.getElementById('nb-delete-modal')) NbDeleteDialog.hide();
-  });
-
-  // Archived notebooks panel
-  const archivedBtn=document.getElementById('btn-archived');
-  const archivedPanel=document.getElementById('archived-panel');
-  archivedBtn.addEventListener('click',e=>{
+  // Trash, move, permanent delete, backup
+  const on=(id,ev,fn)=>document.getElementById(id).addEventListener(ev,fn);
+  const backdrop=(id,dlg)=>on(id,'click',e=>{ if(e.target.id===id) dlg.hide(); });
+  on('btn-archived','click',e=>{
     e.stopPropagation();
-    const hidden=archivedPanel.classList.toggle('hidden');
-    if(!hidden) UI.renderArchived();
+    const panel=document.getElementById('archived-panel');
+    panel.style.left=Math.max(0,Math.min(e.currentTarget.getBoundingClientRect().left,innerWidth-370))+'px';
+    if(!panel.classList.toggle('hidden')) UI.renderTrash();
   });
+  on('toast-act','click',()=>Toast.act());
+  on('purge-x','click',()=>PurgeDialog.hide()); on('purge-cancel','click',()=>PurgeDialog.hide());
+  on('purge-input','input',()=>PurgeDialog.check()); on('purge-ok','click',()=>PurgeDialog.ok());
+  on('purge-backup','click',()=>Backup.run()); backdrop('purge-bd',PurgeDialog);
+  on('move-x','click',()=>MoveDialog.hide()); on('move-cancel','click',()=>MoveDialog.hide());
+  on('move-filter','input',()=>MoveDialog.render()); on('move-ok','click',()=>MoveDialog.ok()); backdrop('move-bd',MoveDialog);
+  on('backup-btn','click',()=>Backup.run()); on('btn-backup','click',()=>Backup.run());
+  on('btn-import','click',()=>document.getElementById('import-file').click());
+  on('import-file','change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) Backup.pick(f); });
+  on('import-x','click',()=>Backup.hide()); on('import-cancel','click',()=>Backup.hide());
+  on('import-ok','click',()=>Backup.ok()); backdrop('import-bd',Backup);
 
   // Add notebook
   document.getElementById('btn-add-nb').addEventListener('click',async()=>{
@@ -2826,10 +3316,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
       StorageUI.setStatus('Loading…',true);
       const ok=await FileStore.load();
       if(ok){
-        if(!State.notebooks.find(n=>n.id===State.activeNotebookId))
-          State.activeNotebookId=State.notebooks[0]?.id??null;
-        if(State.activePageId&&!State.pages.find(p=>p.id===State.activePageId))
-          State.activePageId=null;
         Storage.save(KEYS.notebooks,State.notebooks); Storage.save(KEYS.pages,State.pages);
         Theme.apply(State.theme); FontSize.apply(State.fontSize);
         UI.renderAll(); Editor.loadPage(State.activePageId);
@@ -2866,10 +3352,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
     StorageUI.setStatus('Loading…',true);
     const ok=await FileStore.load();
     if(ok){
-      if(!State.notebooks.find(n=>n.id===State.activeNotebookId))
-        State.activeNotebookId=State.notebooks[0]?.id??null;
-      if(State.activePageId&&!State.pages.find(p=>p.id===State.activePageId))
-        State.activePageId=null;
       Storage.save(KEYS.notebooks,State.notebooks); Storage.save(KEYS.pages,State.pages);
       Theme.apply(State.theme); FontSize.apply(State.fontSize);
       UI.renderAll(); Editor.loadPage(State.activePageId);
@@ -2878,7 +3360,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
       StorageUI.setStatus('Could not load — check folder permission or file contents.',false);
     }
   });
-  document.getElementById('btn-export-zip').addEventListener('click',()=>FileStore.exportJson());
 
   // Close overlays on outside click
   document.addEventListener('click',e=>{
@@ -2892,7 +3373,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // Keyboard shortcuts
   document.addEventListener('keydown',e=>{
     const mod=e.ctrlKey||e.metaKey;
-    if(e.key==='Escape'){Search.close();CtxMenu.hide();NbCtxMenu.hide();NbDeleteDialog.hide();ColorPicker.close();document.getElementById('archived-panel').classList.add('hidden');return;}
+    if(e.key==='Escape'){Search.close();CtxMenu.hide();NbCtxMenu.hide();MoveDialog.hide();PurgeDialog.hide();Backup.hide();ColorPicker.close();document.getElementById('archived-panel').classList.add('hidden');return;}
     if(mod&&e.key==='/')   {e.preventDefault();Editor.toggleViewMode();}
     else if(mod&&!e.altKey&&e.key==='\\'){e.preventDefault();SidebarUI.toggle();}
     else if(mod&&!e.altKey&&State.viewMode==='rendered'&&ZoomUI.onKey(e.key)) e.preventDefault();
@@ -2947,6 +3428,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         State.activeNotebookId=s.activeNotebookId??State.activeNotebookId;
         State.activePageId=s.activePageId??State.activePageId;
       }
+      State.fixActive();
       UI.renderAll(); Editor.loadPage(State.activePageId);
       flashSynced();
     },150);
