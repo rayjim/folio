@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal:      (url)                    => ipcRenderer.invoke('open-external', url),
   copyHtml:          (html)                   => ipcRenderer.invoke('copy-html', html),
   savePdf:           (html, name)             => ipcRenderer.invoke('save-pdf', html, name),
+  saveFile:          (name, data)             => ipcRenderer.invoke('save-file', name, data),
   getSavedPaths:     ()                       => ipcRenderer.invoke('get-saved-paths'),
   savePaths:         (data)                   => ipcRenderer.invoke('save-paths', data),
   pickFolder:        ()                       => ipcRenderer.invoke('pick-folder'),

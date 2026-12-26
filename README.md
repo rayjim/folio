@@ -28,7 +28,9 @@ Open `notes.html` directly in Chrome or Edge. All data is stored in your browser
 | **File attachments** | Attach any file via 📎 button, drag-and-drop, or Ctrl+V paste; images paste inline |
 | **Page deep-links** | 🔗 button copies a direct URL to any page; URL hash updates on navigation |
 | **Live sync** | Same-browser tabs sync instantly via `StorageEvent`; cross-browser sync via 3 s file polling on linked folder |
-| **Notebook archive** | × button opens Archive / Delete Permanently dialog — archived notebooks are hidden but fully recoverable |
+| **Trash** | Deleting a notebook or page moves it to 🗑 with a 10-second Undo; restore it any time. Permanent deletion is only possible from the Trash, and notebooks require typing their name |
+| **Backup & import** | 💾 saves everything, including attachments, to one file; 📁 → Import Backup… merges it or replaces all notes, with a preview first |
+| **Move pages** | Right-click → Move to…, or drag onto a notebook tab — sub-pages move along, within or across notebooks |
 | **Notebook reorder** | Right-click tab → Move Left / Move Right |
 | **Export** | Per-page clean HTML download |
 | **Print** | 🖨 Print button opens a clean popup (page content only, no app chrome) and triggers the browser print dialog — works for printers and Save as PDF |
@@ -102,7 +104,8 @@ Click the 📁 button in the top-right to open the storage panel.
 - **Set Separate…** — optionally store attachments in a different folder
 - **Save to Folder** — manually flush to the linked folder
 - **Load from Folder** — reload from the folder (useful after editing files externally)
-- **Export All (JSON)** — downloads a single JSON backup regardless of folder link
+- **Back Up All** — saves notebooks, pages, attachments and the Trash to a single file (same as 💾 in the top bar)
+- **Import Backup…** — *Merge* adds what is missing and keeps the newer version of each page; *Replace everything* restores the backup exactly, after backing up your current notes
 - **Default Data Folder Path** — set the suggested path shown when first linking a folder
 
 On startup the app automatically loads from the linked folder if one was previously chosen and permission is still granted.
@@ -148,15 +151,13 @@ Every page has a unique URL: `http://localhost:8080/notes.html#page=<pageId>`
 
 ## Notebook Protection
 
-Clicking **×** on a notebook tab (or right-click → Delete) opens a dialog with three options:
+Deleting never erases anything right away:
 
-| Option | Effect |
-|---|---|
-| **Archive** | Hides the notebook from the tab bar; all pages remain intact and recoverable |
-| **Delete Permanently** | Requires a second confirmation; removes all pages and attachments |
-| **Cancel** | Does nothing |
+- **×** on a notebook tab, or right-click → **Move to Trash** on a notebook or page, moves it to the Trash. Pages keep their sub-pages and attachments. Click **Undo** within 10 seconds to put it straight back.
+- Open **🗑** in the top bar to **Restore** an item at any time. Nothing is removed from the Trash automatically.
+- The small 🗑 next to an item in the Trash deletes it permanently. Notebooks require typing the notebook name, and the dialog offers **Back up first**.
 
-Archived notebooks appear under the **🗄 Archived (N)** button in the tab bar. Click **Restore** to bring one back, or 🗑 to permanently delete it.
+Notebooks archived in earlier versions appear in the Trash.
 
 ---
 
@@ -172,7 +173,7 @@ Everything lives in a single file: **`notes.html`**
 | `AttachStore` | File attachment storage — folder write or localStorage base64 fallback |
 | `FilePoller` | 3 s polling of linked folder to detect external changes (cross-browser sync) |
 | `State` | In-memory app state; `flush()` writes to both localStorage and FileStore |
-| `Notebooks` | CRUD + archive / restore / permanent-delete for notebook objects |
+| `Notebooks` | CRUD + trash (`archived` flag) / restore / permanent-delete for notebook objects |
 | `Pages` | CRUD + tree operations (move, indent, unindent, collapse, drag-and-drop) |
 | `Editor` | Render, highlight, save, toolbar actions, view-mode toggle |
 | `Search` | Text extraction (DOMParser), inline autocomplete, full-text search, in-page highlight on navigate |
@@ -181,10 +182,13 @@ Everything lives in a single file: **`notes.html`**
 | `StorageUI` | Storage modal state |
 | `ColorPicker` | Floating color palette |
 | `AttachUI` | Attachment bar rendering, file embed/save logic |
-| `UI` | Tab bar and sidebar rendering, drag-and-drop, archived panel |
+| `UI` | Tab bar and sidebar rendering, drag-and-drop, Trash panel |
 | `CtxMenu` | Right-click context menu (pages) |
 | `NbCtxMenu` | Right-click context menu (notebook tabs) |
-| `NbDeleteDialog` | Archive / Delete Permanently confirmation modal |
+| `Actions` / `Toast` | Trash and move actions with Undo |
+| `MoveDialog` | Destination picker for moving a page and its sub-pages |
+| `PurgeDialog` | Permanent-delete confirmation (Trash only) |
+| `Backup` | Single-file backup, import preview, merge / replace |
 
 ---
 

@@ -6,6 +6,26 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.26b] — 2026-12-26
+
+### Added
+- **One-click backup** — 💾 in the top bar saves all notebooks, pages, attachments and the Trash to a single file. Attachments that cannot be read are listed. An orange dot appears after 7 days without a backup.
+- **Import backup** — 📁 → Import Backup… previews the file, then either merges (adds what is missing, keeps the newer version of each page, removes nothing) or replaces everything (after backing up the current notes). Damaged files are rejected without changing anything. Older JSON exports can also be imported.
+- **Trash** — deleted notebooks and pages (with sub-pages and attachments) go to 🗑 and can be restored. A 10-second Undo appears after each delete.
+- **Move pages between notebooks** — right-click → Move to…, or drag a page onto another notebook tab. Sub-pages move with it, and the move can be undone.
+
+### Changed
+- **Safer notebook deletion** — × now only moves a notebook to the Trash. Permanent deletion is only possible from the Trash and requires typing the notebook name.
+- **Archive is now the Trash** — previously archived notebooks appear there. Items in the Trash no longer show up in search.
+- **Export All (JSON)** is replaced by Back Up All, which also includes attachments.
+
+### Fixed
+- Reordering top-level pages no longer mixes in the page order of other notebooks.
+- Move Left / Move Right on a notebook tab no longer counts hidden notebooks.
+- The desktop app no longer reports a successful save when writing to the data folder failed.
+
+---
+
 ## [v2026.12.26] — 2026-12-26
 
 ### Added
