@@ -6,6 +6,21 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.26] — 2026-12-26
+
+### Added
+- **Pin or hide the sidebar** — 📌 in the sidebar, ☰ in the top bar, or `Ctrl+\` switches between pinned and auto-hide. When unpinned, pages use the full width and the sidebar slides out when you hover the left edge. The choice is remembered per device.
+- **Zoom controls** — `−` / `100%` / `+` in the toolbar, plus `Ctrl +` and `Ctrl -`. The zoom level is shared by all pages and remembered per device.
+
+### Changed
+- **Zoom steps** — zoom now follows browser-style steps from 25% to 400%, and trackpad pinch is less jumpy.
+- **macOS top bar** — shifted right so the window buttons do not cover the ☰ button.
+
+### Fixed
+- **Zoom on full HTML pages** — Ctrl+scroll and `Ctrl+0` now work while the mouse or keyboard focus is inside a full HTML document; previously the page's iframe swallowed them.
+
+---
+
 ## [v2026.06.19] — 2026-06-19
 
 ### Fixed

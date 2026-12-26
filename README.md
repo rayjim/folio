@@ -38,7 +38,8 @@ Open `notes.html` directly in Chrome or Edge. All data is stored in your browser
 | **Multi-window conflict detection** | When multiple Electron windows share the same data folder, conflicts are caught on save and on the 3-second poller — a dialog lets you choose "Load Latest" or "Keep Mine" |
 | **CI builds** | GitHub Actions builds Windows installer (Inno Setup) and macOS `.zip` on every push to `master` or `feature/*`; download from the Actions → Artifacts tab |
 | **Web Clip bookmarklet** | 📌 Clip button in toolbar gives a draggable bookmarklet — click it on any webpage to copy the full HTML to clipboard, then Ctrl+V in Folio to save the page |
-| **Rendered view zoom** | Ctrl+scroll to zoom in/out in HTML/Markdown rendered view; `Ctrl+0` resets to 100% |
+| **Rendered view zoom** | Ctrl+scroll, `Ctrl +` / `Ctrl -`, or the toolbar `− 100% +` control zooms any rendered page, including full HTML documents; `Ctrl+0` resets to 100%; level is remembered per device |
+| **Pin / auto-hide sidebar** | 📌, ☰ or `Ctrl+\` toggles between a pinned sidebar and one that slides out when you hover the left edge; remembered per device |
 
 ---
 
@@ -83,6 +84,8 @@ On first launch the app asks you to pick your Folio data folder (the same folder
 | `Ctrl+Shift+N` | New sub-page under active page |
 | `Ctrl+/` | Toggle rendered ↔ source view |
 | `Ctrl+F` | Focus search bar |
+| `Ctrl+\` | Pin / hide the sidebar |
+| `Ctrl +` / `Ctrl -` / `Ctrl+0` | Zoom in / out / reset (rendered view) |
 | `↑` / `↓` in search | Navigate results |
 | `Enter` in search | Open selected result |
 | `Tab` / `→` in search | Accept inline autocomplete completion |
