@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
 
@@ -67,7 +67,30 @@ function handleLinks(contents) {
   });
 }
 
+// package.json holds the only copy of the version: 2026.12.27-b is shown as v2026.12.27b
+const VERSION = 'v' + app.getVersion().replace('-', '');
+const REPO = 'https://github.com/rayjim/folio';
+
+function buildMenu() {
+  const about = () => dialog.showMessageBox(mainWindow, {
+    type: 'info', title: 'About Folio', message: `Folio ${VERSION}`,
+    detail: `Electron ${process.versions.electron}`, buttons: ['OK'],
+  });
+  // Same as Electron's default menu, except for Help
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: `About Folio (${VERSION})`, click: about },
+      { type: 'separator' },
+      { label: "What's New", click: () => openExternal(`${REPO}/blob/master/CHANGELOG.md`) },
+      { label: 'Download Latest Version', click: () => openExternal(`${REPO}/releases/latest`) },
+    ] },
+  ]));
+}
+
 app.whenReady().then(() => {
+  buildMenu();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
