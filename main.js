@@ -44,12 +44,14 @@ function openExternal(url) {
 }
 
 function handleLinks(contents) {
-  // Only follow links right after a click or key press, so a page cannot open the browser by itself
-  let lastInput = 0;
-  contents.on('input-event', (_, e) => {
-    if (['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'touchEnd', 'gestureTap'].includes(e.type)) lastInput = Date.now();
-  });
-  const follow = url => { if (Date.now() - lastInput < 2000) openExternal(url); };
+  // Follow links only once the user has clicked or typed in the rendered page, so a page cannot
+  // open the browser by itself. Asked of the page's frame: 'input-event' does not report clicks
+  // inside the sandboxed iframe on newer Electron versions.
+  const follow = async url => {
+    const page = contents.mainFrame.frames[0];
+    if (page && !await page.executeJavaScript('navigator.userActivation.hasBeenActive').catch(() => false)) return;
+    openExternal(url);
+  };
 
   contents.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' }; });
   contents.on('will-frame-navigate', e => {
