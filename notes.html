@@ -1485,7 +1485,7 @@ const Editor = {
       container.innerHTML='';
       const f=document.createElement('iframe');
       f.style.cssText='flex:1;width:100%;border:none;min-height:0;display:block;';
-      f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-modals');
+      f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals');
       f.dataset.pageId=State.activePageId||'';
       let src=content;
       try{
@@ -1499,6 +1499,20 @@ document.addEventListener('click',function(e){
   if(!id)return;
   var t=document.getElementById(id)||document.querySelector('[name="'+id+'"]');
   if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+// Other links open outside Folio. On window, so the page's own click handlers go first.
+window.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a,area');
+  var h=a&&(a.getAttribute('href')||a.getAttribute('xlink:href'));
+  if(!h||e.defaultPrevented)return;
+  if(h[0]==='#'){
+    e.preventDefault();
+    if(h==='#'||h==='#top')window.scrollTo({top:0,behavior:'smooth'});
+    return;
+  }
+  var u; try{u=new URL(h,document.baseURI);}catch(_){return;}
+  if(/^(https?|mailto|tel):$/.test(u.protocol)){a.setAttribute('target','_blank');a.setAttribute('rel','noopener');}
+  else if(u.protocol==='file:'){e.preventDefault();window.parent.postMessage({_folio:'badLink'},'*');}
 });
 // Report scroll position to parent so it can be restored after iframe recreation
 window.addEventListener('scroll',function(){
@@ -3456,6 +3470,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(e.key==='Escape'){e.preventDefault();Dialog._cancel();}
   });
 
+  // Links in Markdown and HTML fragments open outside Folio instead of replacing the app
+  document.getElementById('rendered-view').addEventListener('click',e=>{
+    const a=e.target.closest('a[href]');
+    if(!a||a.getAttribute('href')[0]==='#') return;
+    if(/^(https?|mailto|tel):$/.test(a.protocol)){ a.target='_blank'; a.rel='noopener'; }
+  });
+
   // Cache iframe scroll positions so they survive same-page re-renders (auto-save, poller reload)
   window.addEventListener('message',e=>{
     if(e.data&&e.data._folio==='scroll'&&State.activePageId){
@@ -3465,6 +3486,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const frame=document.querySelector('#rendered-view iframe');
     if(!e.data||!frame||e.source!==frame.contentWindow) return;
     if(e.data._folio==='zoomWheel'&&Number.isFinite(e.data.d)) ZoomUI.onWheel(e.data.d,e.data.m);
+    else if(e.data._folio==='badLink') Toast.show('This link points to a local file, so Folio cannot open it.');
     else if(e.data._folio==='key'){ if(e.data.key==='\\') SidebarUI.toggle(); else ZoomUI.onKey(e.data.key); }
   });
 
