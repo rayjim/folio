@@ -1,12 +1,16 @@
 ; Folio — Inno Setup installer script
+; The build passes the version from package.json: ISCC /DAppVer=v2026.12.27b
+#ifndef AppVer
+  #define AppVer "dev"
+#endif
 [Setup]
 AppName=Folio
-AppVersion=1.0.0
+AppVersion={#AppVer}
 AppPublisher=Folio
 DefaultDirName={autopf}\Folio
 DefaultGroupName=Folio
 OutputDir=dist
-OutputBaseFilename=Folio-Setup-1.0.0
+OutputBaseFilename=Folio-Setup-{#AppVer}
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible

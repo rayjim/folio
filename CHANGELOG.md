@@ -6,6 +6,19 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.27b] — 2026-12-27
+
+### Added
+- **Version in the Help menu** — Help → About Folio shows the installed version. The Help menu also links to the changelog and the latest download.
+
+### Changed
+- The installer file name and the Windows installed-apps list now show the real version instead of always 1.0.0.
+
+### Fixed
+- Links did not open in the installed app: clicks inside a page were not detected by the Electron version used in the installer.
+
+---
+
 ## [v2026.12.27] — 2026-12-27
 
 ### Added

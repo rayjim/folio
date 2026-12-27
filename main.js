@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
 
@@ -44,12 +44,14 @@ function openExternal(url) {
 }
 
 function handleLinks(contents) {
-  // Only follow links right after a click or key press, so a page cannot open the browser by itself
-  let lastInput = 0;
-  contents.on('input-event', (_, e) => {
-    if (['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'touchEnd', 'gestureTap'].includes(e.type)) lastInput = Date.now();
-  });
-  const follow = url => { if (Date.now() - lastInput < 2000) openExternal(url); };
+  // Follow links only once the user has clicked or typed in the rendered page, so a page cannot
+  // open the browser by itself. Asked of the page's frame: 'input-event' does not report clicks
+  // inside the sandboxed iframe on newer Electron versions.
+  const follow = async url => {
+    const page = contents.mainFrame.frames[0];
+    if (page && !await page.executeJavaScript('navigator.userActivation.hasBeenActive').catch(() => false)) return;
+    openExternal(url);
+  };
 
   contents.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' }; });
   contents.on('will-frame-navigate', e => {
@@ -65,7 +67,30 @@ function handleLinks(contents) {
   });
 }
 
+// package.json holds the only copy of the version: 2026.12.27-b is shown as v2026.12.27b
+const VERSION = 'v' + app.getVersion().replace('-', '');
+const REPO = 'https://github.com/rayjim/folio';
+
+function buildMenu() {
+  const about = () => dialog.showMessageBox(mainWindow, {
+    type: 'info', title: 'About Folio', message: `Folio ${VERSION}`,
+    detail: `Electron ${process.versions.electron}`, buttons: ['OK'],
+  });
+  // Same as Electron's default menu, except for Help
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: `About Folio (${VERSION})`, click: about },
+      { type: 'separator' },
+      { label: "What's New", click: () => openExternal(`${REPO}/blob/master/CHANGELOG.md`) },
+      { label: 'Download Latest Version', click: () => openExternal(`${REPO}/releases/latest`) },
+    ] },
+  ]));
+}
+
 app.whenReady().then(() => {
+  buildMenu();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
