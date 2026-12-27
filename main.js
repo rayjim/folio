@@ -30,8 +30,39 @@ function createWindow() {
     },
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
   });
+  handleLinks(mainWindow.webContents);
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.loadFile('notes.html');
+}
+
+// Links in notes open in the default browser (or mail/phone app); Folio itself never leaves notes.html.
+function openExternal(url) {
+  let scheme;
+  try { scheme = new URL(url).protocol; } catch { return; }
+  if (!['http:', 'https:', 'mailto:', 'tel:'].includes(scheme)) return;
+  return shell.openExternal(url).catch(e => console.error('open-external:', e.message));
+}
+
+function handleLinks(contents) {
+  // Only follow links right after a click or key press, so a page cannot open the browser by itself
+  let lastInput = 0;
+  contents.on('input-event', (_, e) => {
+    if (['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'touchEnd', 'gestureTap'].includes(e.type)) lastInput = Date.now();
+  });
+  const follow = url => { if (Date.now() - lastInput < 2000) openExternal(url); };
+
+  contents.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' }; });
+  contents.on('will-frame-navigate', e => {
+    const bare = u => u.split('#')[0];
+    if (e.isMainFrame) {
+      if (bare(e.url) === bare(contents.getURL())) return; // reload
+    } else {
+      if (e.url.startsWith('about:')) return;              // the page itself being rendered
+      if (e.frame?.parent?.parent) return;                 // content embedded in the page, e.g. a video
+    }
+    e.preventDefault();
+    follow(e.url);
+  });
 }
 
 app.whenReady().then(() => {
@@ -45,7 +76,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-ipcMain.handle('open-external', async (_, url) => { await shell.openExternal(url); });
+ipcMain.handle('open-external', async (_, url) => { await openExternal(url); });
 
 ipcMain.handle('copy-html', async (_, html) => {
   // Write HTML (for rich-text paste in email clients) + plain text fallback

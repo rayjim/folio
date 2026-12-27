@@ -6,6 +6,21 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.27] — 2026-12-27
+
+### Added
+- **Links open in your default browser** — clicking a web link in an HTML or Markdown page opens it outside Folio, and the page stays where it was. This includes buttons that open a web page and search forms. Email and phone links open their default app.
+
+### Changed
+- Pages can only open the browser right after a click or key press, never by themselves.
+- In the browser version, links open in a new tab.
+
+### Fixed
+- Clicking a link in a full HTML page no longer leaves a blank white screen in the desktop app.
+- Links to local files no longer navigate away from the page.
+
+---
+
 ## [v2026.12.26b] — 2026-12-26
 
 ### Added
