@@ -6,6 +6,18 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.29] — 2026-12-29
+
+### Added
+- **Reach every notebook when the tab bar is full** — ‹ › buttons, mouse-wheel scrolling over the tabs, and a ▾ list of all notebooks with their page counts. The controls only appear when the tabs do not fit.
+- Dragging a notebook tab or a page to the end of the tab bar scrolls to more notebooks.
+
+### Changed
+- The tab bar scrolls to the notebook you create or open, and keeps its position otherwise.
+- The search box is narrower in small windows, leaving more room for notebooks.
+
+---
+
 ## [v2026.12.27b] — 2026-12-27
 
 ### Added

@@ -70,6 +70,19 @@ button{font-family:var(--font-ui);cursor:pointer}
 #btn-add-nb{display:flex;align-items:center;padding:0 12px;font-size:12px;background:none;border:none;border-right:1px solid var(--border);color:var(--text-sec);flex-shrink:0}
 #btn-add-nb:hover{background:var(--bg-hover);color:var(--text-pri)}
 .tab-spacer{flex:1}
+.tab-nav{display:none;align-items:center;justify-content:center;padding:0 8px;font-size:15px;background:none;border:none;border-right:1px solid var(--border);color:var(--text-sec);flex-shrink:0;white-space:nowrap}
+#tab-bar.tabs-over .tab-nav{display:flex}
+.tab-nav:hover:not(:disabled){background:var(--bg-hover);color:var(--text-pri)}
+.tab-nav:disabled{opacity:.3;cursor:default}
+#btn-tab-list{font-size:12px}
+#tab-list{position:absolute;top:var(--tabbar-h);z-index:500;width:260px;max-width:92vw;max-height:70vh;overflow-y:auto;background:var(--bg-overlay);border:1px solid var(--border2);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.4);padding:4px 0}
+#tab-list.hidden{display:none}
+.tab-list-item{display:flex;gap:10px;width:100%;padding:7px 12px;font-size:13px;text-align:left;background:none;border:none;color:var(--text-pri)}
+.tab-list-item:hover,.tab-list-item:focus-visible{background:var(--bg-hover)}
+.tab-list-item.active{color:var(--accent);font-weight:600}
+.tab-list-item span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-list-item span:last-child{color:var(--text-dim);font-size:11px;font-weight:400}
+@media(max-width:900px){#search-wrap #search-input{width:130px}}
 #btn-archived{background:none;border:none;border-right:1px solid var(--border);padding:0 10px;font-size:12px;color:var(--text-dim);cursor:pointer;flex-shrink:0;white-space:nowrap}
 #btn-archived:hover{background:var(--bg-hover);color:var(--text-pri)}
 #archived-panel{position:absolute;top:var(--tabbar-h);left:0;background:var(--bg-overlay);border:1px solid var(--border2);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:500;min-width:240px;padding-bottom:6px}
@@ -408,7 +421,11 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
 
 <div id="tab-bar">
   <button id="btn-sidebar" aria-label="Toggle sidebar">☰</button>
+  <button class="tab-nav" id="btn-tabs-left" aria-label="Scroll notebooks left">‹</button>
   <div id="tab-bar-notebooks"></div>
+  <button class="tab-nav" id="btn-tabs-right" aria-label="Scroll notebooks right">›</button>
+  <button class="tab-nav" id="btn-tab-list" title="Show all notebooks">▾</button>
+  <div id="tab-list" class="hidden"></div>
   <button id="btn-add-nb">＋ Notebook</button>
   <button id="btn-archived" title="Trash — restore deleted notebooks and pages">🗑 <span id="archived-count"></span></button>
   <div id="archived-panel" class="hidden"></div>
@@ -1060,7 +1077,12 @@ const State = {
   <li>Switch light/dark theme with the 🌙 button in the top-right</li>
 </ul>
 
-<h2>What's New — v2026.12.27b</h2>
+<h2>What's New — v2026.12.29</h2>
+<ul>
+  <li>📚 <strong>Room for many notebooks</strong> — when the tabs do not fit, use <strong>‹ ›</strong>, scroll the mouse wheel over them, or click <strong>▾</strong> to see every notebook.</li>
+</ul>
+
+<h2>v2026.12.27b</h2>
 <ul>
   <li>🏷 <strong>See your version</strong> — in the desktop app, open <strong>Help → About Folio</strong>.</li>
   <li>🐛 <strong>Links fixed</strong> — web links now open correctly in the installed app.</li>
@@ -2132,8 +2154,15 @@ const ColorPicker = {
 const UI = {
   renderAll(){ this.renderTabs(); this.renderSidebar(); },
 
+  openNotebook(id){
+    if(id===State.activeNotebookId) return;
+    Editor.saveNow(); State.activeNotebookId=id;
+    State.activePageId=Pages.roots(id)[0]?.id??null;
+    State.flush(); this.renderAll(); Editor.loadPage(State.activePageId);
+  },
+
   renderTabs(){
-    const bar=document.getElementById('tab-bar-notebooks'); bar.innerHTML='';
+    const bar=document.getElementById('tab-bar-notebooks'), scrollX=bar.scrollLeft; bar.innerHTML='';
     const sortedNbs=[...State.notebooks].sort((a,b)=>a.order-b.order).filter(n=>!n.archived);
     sortedNbs.forEach(nb=>{
       const el=document.createElement('div');
@@ -2143,10 +2172,7 @@ const UI = {
                     <button class="tab-x" title="Move to Trash">×</button>`;
       el.addEventListener('click',e=>{
         if(e.target.classList.contains('tab-x')) return;
-        if(nb.id===State.activeNotebookId) return;
-        Editor.saveNow(); State.activeNotebookId=nb.id;
-        State.activePageId=Pages.roots(nb.id)[0]?.id??null;
-        State.flush(); this.renderAll(); Editor.loadPage(State.activePageId);
+        this.openNotebook(nb.id);
       });
       el.querySelector('.tab-name').addEventListener('dblclick',async e=>{
         e.stopPropagation();
@@ -2169,6 +2195,7 @@ const UI = {
       });
       bar.appendChild(el);
     });
+    TabScroll.afterRender(scrollX);
     const n=State.notebooks.filter(n=>n.archived).length+Pages.roots(TRASH).length;
     document.getElementById('archived-count').textContent=n||'';
     if(!document.getElementById('archived-panel').classList.contains('hidden')) this.renderTrash();
@@ -2340,10 +2367,14 @@ const UI = {
       if(!tab||e.target.closest('.tab-x')) return;
       nbDrag={id:tab.dataset.nbId,el:tab,startX:e.clientX,moved:false};
     });
-    document.addEventListener('pointermove',e=>{
+    const nbDragMove=e=>{
       if(!nbDrag) return;
       if(!nbDrag.moved&&Math.abs(e.clientX-nbDrag.startX)<6) return;
       nbDrag.moved=true;
+      // Keep scrolling while the tab is held at an end of the bar
+      clearTimeout(nbDrag.timer);
+      const at=bar.scrollLeft; TabScroll.edgeScroll(e.clientX);
+      if(bar.scrollLeft!==at) nbDrag.timer=setTimeout(()=>nbDragMove({clientX:e.clientX}),16);
       nbDrag.el.classList.add('dragging');
       document.querySelectorAll('.tab.tab-drop-before,.tab.tab-drop-after')
         .forEach(t=>t.classList.remove('tab-drop-before','tab-drop-after'));
@@ -2359,9 +2390,11 @@ const UI = {
       const zone=e.clientX<nr.left+nr.width/2?'before':'after';
       UI._dropTarget={targetId:nearest.dataset.nbId,zone};
       nearest.classList.add(zone==='before'?'tab-drop-before':'tab-drop-after');
-    });
+    };
+    document.addEventListener('pointermove',nbDragMove);
     document.addEventListener('pointerup',()=>{
       if(!nbDrag) return;
+      clearTimeout(nbDrag.timer);
       nbDrag.el.classList.remove('dragging');
       if(nbDrag.moved&&UI._dropTarget&&UI._dropTarget.targetId!==nbDrag.id){
         const {targetId,zone}=UI._dropTarget;
@@ -2852,6 +2885,84 @@ const Prefs = {
 };
 
 /* ============================================================ SIDEBAR PIN */
+/* ============================================================ NOTEBOOK TAB SCROLLING */
+// When the notebooks do not fit: ‹ › buttons, mouse wheel, and a ▾ list of all of them.
+const TabScroll = {
+  _shownId:null, _edge:null,
+  get bar(){ return document.getElementById('tab-bar-notebooks'); },
+  init(){
+    const bar=this.bar, on=(id,fn)=>document.getElementById(id).addEventListener('click',fn);
+    on('btn-tabs-left',()=>this.page(-1)); on('btn-tabs-right',()=>this.page(1));
+    on('btn-tab-list',()=>this.toggleList());
+    bar.addEventListener('scroll',()=>this._buttons(),{passive:true});
+    bar.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey||bar.scrollWidth<=bar.clientWidth) return;
+      e.preventDefault();
+      const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+      bar.scrollLeft+=e.deltaMode===1?d*30:e.deltaMode===2?d*bar.clientWidth:d;
+    },{passive:false});
+    // Dragging a page: hovering an end of the bar, or an arrow, scrolls to more notebooks
+    document.getElementById('tab-bar').addEventListener('dragover',e=>{ if(UI._drag.type==='page') this.edgeScroll(e.clientX); });
+    const ro=new ResizeObserver(()=>requestAnimationFrame(()=>this.layout()));
+    ro.observe(document.getElementById('tab-bar')); ro.observe(document.getElementById('search-wrap'));
+    this.layout(); this.reveal();
+  },
+  page(dir){ this.bar.scrollBy({left:dir*Math.max(120,this.bar.clientWidth*.8),behavior:'smooth'}); },
+  // Show the controls only when the tabs would not fit without them
+  layout(){
+    const bar=this.bar, x=bar.scrollLeft, tb=document.getElementById('tab-bar');
+    tb.classList.remove('tabs-over');
+    const over=bar.scrollWidth>bar.clientWidth+1;
+    tb.classList.toggle('tabs-over',over);
+    bar.scrollLeft=x;
+    if(!over) this.hideList();
+    this._buttons();
+  },
+  _buttons(){
+    const bar=this.bar;
+    document.getElementById('btn-tabs-left').disabled=bar.scrollLeft<=0;
+    document.getElementById('btn-tabs-right').disabled=bar.scrollLeft>=bar.scrollWidth-bar.clientWidth-1;
+  },
+  // Tabs are rebuilt on every render: keep the position, but bring a newly opened notebook into view
+  afterRender(x){
+    this.bar.scrollLeft=x; this.layout();
+    if(this._shownId!==State.activeNotebookId) this.reveal();
+    this._shownId=State.activeNotebookId;
+    if(!document.getElementById('tab-list').classList.contains('hidden')) this._renderList();
+  },
+  reveal(){
+    const bar=this.bar, t=bar.querySelector('.tab.active'); if(!t) return;
+    const b=bar.getBoundingClientRect(), r=t.getBoundingClientRect();
+    if(r.left<b.left) bar.scrollLeft-=b.left-r.left;
+    else if(r.right>b.right) bar.scrollLeft+=Math.min(r.right-b.right,r.left-b.left);
+    this._buttons();
+  },
+  edgeScroll(x){
+    const r=this.bar.getBoundingClientRect(), zone=Math.min(36,r.width/4);
+    if(x<r.left+zone) this.bar.scrollLeft-=12; else if(x>r.right-zone&&x<r.right+80) this.bar.scrollLeft+=12;
+  },
+  toggleList(){
+    const list=document.getElementById('tab-list');
+    if(!list.classList.contains('hidden')) return this.hideList();
+    this._renderList(); list.classList.remove('hidden');
+    const right=document.getElementById('btn-tab-list').getBoundingClientRect().right;
+    list.style.left=Math.max(0,Math.min(right-list.offsetWidth,innerWidth-list.offsetWidth))+'px';
+    list.querySelector('.active')?.scrollIntoView({block:'nearest'});
+  },
+  hideList(){ document.getElementById('tab-list').classList.add('hidden'); },
+  _renderList(){
+    const list=document.getElementById('tab-list'); list.innerHTML='';
+    State.notebooks.filter(n=>!n.archived).sort((a,b)=>a.order-b.order).forEach(nb=>{
+      const b=document.createElement('button'), name=document.createElement('span'), count=document.createElement('span');
+      b.className='tab-list-item'+(nb.id===State.activeNotebookId?' active':'');
+      name.textContent=name.title=nb.name; count.textContent=State.pages.filter(p=>p.notebookId===nb.id).length;
+      count.title='Pages'; b.append(name,count);
+      b.addEventListener('click',()=>{ this.hideList(); UI.openNotebook(nb.id); this.reveal(); });
+      list.appendChild(b);
+    });
+  },
+};
+
 const SidebarUI = {
   _pinned: true,
   _timer: null,
@@ -3142,6 +3253,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   marked.setOptions({gfm:true,breaks:false});
   State.init();
   SidebarUI.init();
+  TabScroll.init();
   ZoomUI.init();
 
   // Try to load from linked folder (overrides localStorage if successful)
@@ -3397,6 +3509,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.addEventListener('click',e=>{
     if(!e.target.closest('#ctx-menu')) CtxMenu.hide();
     if(!e.target.closest('#nb-ctx-menu')) NbCtxMenu.hide();
+    if(!e.target.closest('#tab-list')&&!e.target.closest('#btn-tab-list')) TabScroll.hideList();
     if(!e.target.closest('#archived-panel')&&!e.target.closest('#btn-archived')) document.getElementById('archived-panel').classList.add('hidden');
     if(!e.target.closest('#color-palette')&&!e.target.closest('#tb-color')) ColorPicker.close();
     if(!e.target.closest('#search-wrap')) document.getElementById('search-results').classList.remove('open');
@@ -3405,7 +3518,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // Keyboard shortcuts
   document.addEventListener('keydown',e=>{
     const mod=e.ctrlKey||e.metaKey;
-    if(e.key==='Escape'){Search.close();CtxMenu.hide();NbCtxMenu.hide();MoveDialog.hide();PurgeDialog.hide();Backup.hide();ColorPicker.close();document.getElementById('archived-panel').classList.add('hidden');return;}
+    if(e.key==='Escape'){TabScroll.hideList();Search.close();CtxMenu.hide();NbCtxMenu.hide();MoveDialog.hide();PurgeDialog.hide();Backup.hide();ColorPicker.close();document.getElementById('archived-panel').classList.add('hidden');return;}
     if(mod&&e.key==='/')   {e.preventDefault();Editor.toggleViewMode();}
     else if(mod&&!e.altKey&&e.key==='\\'){e.preventDefault();SidebarUI.toggle();}
     else if(mod&&!e.altKey&&State.viewMode==='rendered'&&ZoomUI.onKey(e.key)) e.preventDefault();

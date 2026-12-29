@@ -33,6 +33,7 @@ Open `notes.html` directly in Chrome or Edge. All data is stored in your browser
 | **Trash** | Deleting a notebook or page moves it to 🗑 with a 10-second Undo; restore it any time. Permanent deletion is only possible from the Trash, and notebooks require typing their name |
 | **Backup & import** | 💾 saves everything, including attachments, to one file; 📁 → Import Backup… merges it or replaces all notes, with a preview first |
 | **Move pages** | Right-click → Move to…, or drag onto a notebook tab — sub-pages move along, within or across notebooks |
+| **Many notebooks** | When tabs do not fit: ‹ › buttons, mouse wheel over the tabs, or the ▾ list of all notebooks |
 | **Notebook reorder** | Right-click tab → Move Left / Move Right |
 | **Export** | Per-page clean HTML download |
 | **Print** | 🖨 Print button opens a clean popup (page content only, no app chrome) and triggers the browser print dialog — works for printers and Save as PDF |
