@@ -6,6 +6,14 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.30] — 2026-12-30
+
+### Fixed
+- **Links that open "in the same page" now open in your default browser too** — this adds links inside embedded frames, buttons that navigate the whole window, and `javascript:` links. Embedded content can still move around its own site.
+- Browser version: links and search forms open in a new tab even when the page handles the click itself. If a script replaces your note with a website, the note comes back with a message instead of a blank page.
+
+---
+
 ## [v2026.12.29] — 2026-12-29
 
 ### Added

@@ -16,7 +16,7 @@ Open `notes.html` directly in Chrome or Edge. All data is stored in your browser
 | **Page tree** | Up to 4 levels deep (depth 0–3); drag to reorder and re-nest |
 | **Indent / Unindent** | Drag pages to change nesting, or use right-click → Indent / Unindent |
 | **HTML rendering** | Full `<!DOCTYPE html>` docs rendered in sandboxed iframes; HTML fragments rendered with DOMPurify |
-| **External links** | Web links in notes open in the default browser (a new tab in browser mode); email and phone links open their default app; in-page anchors still scroll |
+| **External links** | Web links in notes open in the default browser (a new tab in browser mode), including same-page links, script buttons and links in embedded frames (desktop app); email and phone links open their default app; in-page anchors still scroll |
 | **Version info** | Help → About Folio shows the installed version; the version is set in `package.json` and must match the release tag |
 | **Markdown rendering** | GitHub-flavored Markdown via marked.js; syntax highlighting via highlight.js |
 | **Auto-detect** | Content type (HTML vs Markdown) detected automatically on paste |
