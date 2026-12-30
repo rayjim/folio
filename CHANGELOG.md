@@ -6,6 +6,14 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.30b] — 2026-12-30
+
+### Added
+- **Pages reopen where you stopped reading** — Folio remembers the place in every HTML and Markdown page, also after a restart. It follows the text, so it still fits after zooming, resizing or small edits. Positions are kept on this device and are not part of backups.
+- **↑ Top button** — appears once you scroll down. It returns to the beginning, and the page then opens from the beginning next time.
+
+---
+
 ## [v2026.12.30] — 2026-12-30
 
 ### Fixed

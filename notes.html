@@ -236,6 +236,9 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
 #editor-pane{flex:1;display:flex;flex-direction:column;overflow:hidden}
 #source-view{display:none;flex:1;background:var(--bg-content);color:var(--text-pri);border:none;outline:none;padding:20px 24px;font-family:var(--font-mono);font-size:13px;line-height:1.75;resize:none;tab-size:2}
 #source-view.active{display:block}
+#to-top{position:absolute;right:26px;bottom:20px;z-index:40;padding:6px 12px;font-size:12px;border:1px solid var(--border2);border-radius:16px;background:var(--bg-overlay);color:var(--text-pri);box-shadow:0 3px 12px rgba(0,0,0,.3);opacity:.75}
+#to-top:hover{opacity:1;border-color:var(--accent)}
+#to-top.hidden{display:none}
 #rendered-view{display:none;flex:1;overflow-y:auto;padding:28px 36px;font-size:var(--content-fs);line-height:1.7;color:var(--c-text);background:var(--bg-content)}
 #rendered-view.active{display:block}
 /* ============================================================ RENDERED CONTENT — Chrome-quality */
@@ -526,6 +529,7 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
       <div id="editor-pane">
         <textarea id="source-view"  placeholder="Paste HTML or Markdown — auto-detected on paste.&#10;&#10;Double-click the rendered view to edit source."></textarea>
         <div     id="rendered-view" class="active"></div>
+        <button id="to-top" class="hidden" title="Go to the beginning. The page will also open from the beginning next time.">↑ Top</button>
         <div id="drop-overlay">Drop files to attach</div>
       </div>
       <div id="attach-bar"></div>
@@ -1077,7 +1081,12 @@ const State = {
   <li>Switch light/dark theme with the 🌙 button in the top-right</li>
 </ul>
 
-<h2>What's New — v2026.12.30</h2>
+<h2>What's New — v2026.12.30b</h2>
+<ul>
+  <li>🔖 <strong>Continue where you stopped</strong> — long pages reopen at the place you were reading. Click <strong>↑ Top</strong> at the bottom right to go back to the beginning.</li>
+</ul>
+
+<h2>v2026.12.30</h2>
 <ul>
   <li>🌐 <strong>Same-page links open in your browser too</strong> — links in embedded frames and buttons that jump to a website no longer leave a blank page or do nothing.</li>
 </ul>
@@ -1415,6 +1424,126 @@ const Pages = {
 };
 
 /* ============================================================ EDITOR */
+/* ============================================================ READING POSITION */
+// Watches where the reader is and can return there. Runs in the app for Markdown and HTML fragments,
+// and is also copied into the iframe of full HTML pages (via toString), so it must stay self-contained.
+// The place is stored as a text block plus an offset, so it survives zoom, resizing and small edits.
+function readingTracker(root, box, report){
+  const BLOCKS='h1,h2,h3,h4,h5,h6,p,li,tr,pre,blockquote,figure,img,dt,dd,summary,section,article,div';
+  let scroller=null, timer=0, hold=0;
+  const main=()=>box||document.scrollingElement||document.documentElement;
+  const topOf=s=>s===document.scrollingElement?0:s.getBoundingClientRect().top;
+  const text=el=>(el.textContent||'').slice(0,300).replace(/\s+/g,' ').trim().slice(0,40);
+  const pinned=(el,s)=>{ // sticky headers and the like are always at the top: useless as a marker
+    for(;el&&el!==s&&el!==root;el=el.parentElement) if(/fixed|sticky/.test(getComputedStyle(el).position)) return true;
+    return false;
+  };
+  const here=()=>{
+    const s=scroller&&scroller.isConnected?scroller:main();
+    if(!s.clientHeight) return undefined; // not visible
+    if(s.scrollTop<=4) return null;
+    const y=topOf(s); let best=null, dist=Infinity;
+    root.querySelectorAll(BLOCKS).forEach((el,i)=>{
+      if(el===s||!s.contains(el)) return;
+      const b=el.getBoundingClientRect(), d=Math.abs(b.top-y);
+      if(!b.height||d>dist||pinned(el,s)) return;
+      dist=d; best={i,f:(y-b.top)/b.height,el};
+    });
+    return best&&{i:best.i,f:best.f,t:text(best.el)};
+  };
+  const find=p=>{
+    const all=[...root.querySelectorAll(BLOCKS)];
+    if(!p.t||(all[p.i]&&text(all[p.i])===p.t)) return all[p.i];
+    for(let d=1;d<all.length;d++) for(const el of [all[p.i-d],all[p.i+d]]) if(el&&text(el)===p.t) return el;
+    return all[Math.min(p.i,all.length-1)];
+  };
+  const go=p=>{
+    const el=find(p), b=el&&el.getBoundingClientRect(); if(!b||!b.height) return;
+    let s=el.parentElement;
+    while(s&&s!==root&&!(/auto|scroll/.test(getComputedStyle(s).overflowY)&&s.scrollHeight>s.clientHeight+1)) s=s.parentElement;
+    if(!s||s===root) s=main();
+    const scale=s===document.scrollingElement?1:(s.getBoundingClientRect().height/s.offsetHeight||1); // CSS zoom
+    const by=(b.top+p.f*b.height-topOf(s))/scale;
+    if(Math.abs(by)>1) s.scrollTo({top:s.scrollTop+by,behavior:'instant'});
+    scroller=s;
+  };
+  const release=()=>{ clearInterval(hold); hold=0; };
+  const flush=()=>{ if(!timer) return; clearTimeout(timer); timer=0; const p=here(); if(p!==undefined) report(p); };
+  (box||window).addEventListener('scroll',e=>{
+    if(hold) return;
+    const s=e.target===document?main():e.target;
+    if(box&&s!==box) return;
+    if(s!==main()&&(s.clientHeight<innerHeight*.4||s.clientWidth<innerWidth*.4)) return; // a small scrolling box
+    scroller=s;
+    if(!timer) timer=setTimeout(flush,150);
+  },{capture:true,passive:true});
+  ['wheel','pointerdown','touchstart','keydown'].forEach(t=>(box||window).addEventListener(t,release,{capture:true,passive:true}));
+  return {
+    flush,
+    // Images, fonts and scripts move the text while the page loads, so hold the place for a moment
+    resume(p){
+      release(); clearTimeout(timer); timer=0; scroller=null;
+      if(!p) return;
+      const start=Date.now(); let ready=0;
+      go(p);
+      hold=setInterval(()=>{
+        go(p);
+        if(!ready&&document.readyState==='complete') ready=Date.now();
+        if((ready&&Date.now()-ready>1500)||Date.now()-start>8000) release();
+      },100);
+    },
+    toTop(){
+      release(); clearTimeout(timer); timer=0;
+      for(const s of [scroller,main()]) if(s) s.scrollTo({top:0,behavior:'instant'});
+      report(null);
+    },
+  };
+}
+
+const Reading = {
+  _dom:null, _domPage:null, _pos:null, _saveTimer:0,
+  init(){
+    const box=document.getElementById('rendered-view');
+    this._dom=readingTracker(box,box,p=>{ if(!this._frame()) this.set(this._domPage,p); });
+    document.getElementById('to-top').addEventListener('click',()=>this.toTop());
+    window.addEventListener('beforeunload',()=>{ this._dom.flush(); this._save(); });
+  },
+  _frame(){ return document.querySelector('#rendered-view iframe[data-page-id]'); },
+  _all(){ return this._pos||(this._pos=Prefs.get('reading',{})); },
+  get(id){ return this._all()[id]||null; },
+  // p comes from the page iframe too, so keep only what is expected
+  set(id,p){
+    if(!id) return;
+    const all=this._all(); delete all[id]; // re-added last: the order is oldest first
+    if(p&&Number.isInteger(p.i)&&p.i>=0&&Number.isFinite(p.f)) all[id]={i:p.i,f:p.f,t:String(p.t||'').slice(0,40)};
+    this.refresh();
+    clearTimeout(this._saveTimer); this._saveTimer=setTimeout(()=>this._save(),500);
+  },
+  _save(){
+    if(!this._pos) return;
+    clearTimeout(this._saveTimer);
+    Prefs.set('reading',Object.fromEntries(Object.entries(this._pos).filter(([id])=>State.page(id)).slice(-500)));
+  },
+  refresh(){
+    const on=State.activePageId&&document.getElementById('rendered-view').classList.contains('active')&&this.get(State.activePageId);
+    document.getElementById('to-top').classList.toggle('hidden',!on);
+  },
+  // Markdown and fragments: called around replacing the content
+  leaveDom(){ this._dom?.flush(); this._domPage=null; },
+  enterDom(resume){
+    const box=document.getElementById('rendered-view');
+    this._domPage=State.activePageId;
+    if(!resume) return this._dom?.resume(null);
+    const p=this.get(this._domPage);
+    if(!p) box.scrollTop=0;
+    this._dom?.resume(p);
+  },
+  toTop(){
+    const f=this._frame();
+    if(f) f.contentWindow?.postMessage({_folio:'toTop'},'*'); else this._dom.toTop();
+  },
+};
+
 const Editor = {
   _dirty:false, _saveTimer:null, _indTimer:null,
 
@@ -1511,15 +1640,11 @@ const Editor = {
 
   // Render content into a container — uses sandboxed iframe for full HTML documents,
   // DOMPurify+innerHTML for fragments and markdown.
-  _scrollCache: new Map(), // pageId → last known scrollY (populated via postMessage)
-
   _renderTo(container, content, type, hlQ=''){
+    Reading.leaveDom();
     if(type==='html' && Utils.isFullDoc(content)){
       container.style.cssText='padding:0;overflow:hidden;display:flex;flex-direction:column;';
-      // Detect same-page reload so we can restore scroll position
-      const existingFrame=container.querySelector('iframe');
-      const samePageReload=existingFrame&&existingFrame.dataset.pageId===State.activePageId;
-      const restoreY=samePageReload?(this._scrollCache.get(State.activePageId)||0):0;
+      const place=hlQ?null:Reading.get(State.activePageId); // a search jumps to its match instead
       container.innerHTML='';
       const f=document.createElement('iframe');
       f.style.cssText='flex:1;width:100%;border:none;min-height:0;display:block;';
@@ -1567,13 +1692,12 @@ window.addEventListener('click',function(e){
   if(u.protocol==='javascript:'){e.preventDefault();(0,eval)(decodeURIComponent(h.trim().slice(11)));}
   else if(u.protocol==='file:'){e.preventDefault();window.parent.postMessage({_folio:'badLink'},'*');}
 });
-// Report scroll position to parent so it can be restored after iframe recreation
-window.addEventListener('scroll',function(){
-  window.parent.postMessage({_folio:'scroll',y:window.scrollY},'*');
-},{passive:true});
-// Respond to scroll-restore requests from parent
+// Remember the reading position, and return to it when the page opens
+var reading=(${readingTracker})(document.documentElement,null,function(p){window.parent.postMessage({_folio:'reading',pos:p},'*');});
+var place=${JSON.stringify(place).replace(/</g,'\\u003c')};
+if(place)document.addEventListener('DOMContentLoaded',function(){reading.resume(place);});
 window.addEventListener('message',function(e){
-  if(e.data&&e.data._folio==='scrollTo') window.scrollTo(0,e.data.y);
+  if(e.source===window.parent&&e.data&&e.data._folio==='toTop')reading.toTop();
 });
 // The iframe swallows wheel/key events, so forward Folio's zoom and sidebar shortcuts
 window.addEventListener('wheel',function(e){
@@ -1609,9 +1733,6 @@ window.addEventListener('keydown',function(e){
           Toast.show('This page tried to open a website in place of your note. Use the desktop app to open it in your browser.');
         });
       }
-      if(restoreY>0) f.addEventListener('load',()=>{
-        f.contentWindow?.postMessage({_folio:'scrollTo',y:restoreY},'*');
-      },{once:true});
       container.appendChild(f);
     } else {
       container.style.cssText='';
@@ -1619,7 +1740,9 @@ window.addEventListener('keydown',function(e){
       this._highlight();
       if(hlQ) this._highlightInDom(container,hlQ);
       if(type==='html') this._mathRender(container);
+      Reading.enterDom(!hlQ);
     }
+    Reading.refresh();
   },
 
   loadPage(pageId, hlQ=''){
@@ -1654,6 +1777,7 @@ window.addEventListener('keydown',function(e){
       if(pg){ this._renderTo(ren,pg.content,pg.contentType,hlQ); }
     }
     document.getElementById('zoom-ctl').classList.toggle('off',mode==='source');
+    Reading.refresh();
     State.viewMode=mode; // keep global in sync for non-page contexts
   },
 
@@ -3283,6 +3407,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   State.init();
   SidebarUI.init();
   TabScroll.init();
+  Reading.init();
   ZoomUI.init();
 
   // Try to load from linked folder (overrides localStorage if successful)
@@ -3630,15 +3755,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(/^(https?|mailto|tel):$/.test(a.protocol)){ a.target='_blank'; a.rel='noopener'; }
   });
 
-  // Cache iframe scroll positions so they survive same-page re-renders (auto-save, poller reload)
   window.addEventListener('message',e=>{
-    if(e.data&&e.data._folio==='scroll'&&State.activePageId){
-      Editor._scrollCache.set(State.activePageId,e.data.y);
-    }
-    // Shortcuts forwarded from the page iframe
+    // Reading position and shortcuts forwarded from the page iframe
     const frame=document.querySelector('#rendered-view iframe');
     if(!e.data||!frame||e.source!==frame.contentWindow) return;
     if(e.data._folio==='zoomWheel'&&Number.isFinite(e.data.d)) ZoomUI.onWheel(e.data.d,e.data.m);
+    else if(e.data._folio==='reading') Reading.set(frame.dataset.pageId,e.data.pos);
     else if(e.data._folio==='used') frame.dataset.used='1';
     else if(e.data._folio==='badLink') Toast.show('This link points to a local file, so Folio cannot open it.');
     else if(e.data._folio==='key'){ if(e.data.key==='\\') SidebarUI.toggle(); else ZoomUI.onKey(e.data.key); }
