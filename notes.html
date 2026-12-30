@@ -236,6 +236,28 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
 #editor-pane{flex:1;display:flex;flex-direction:column;overflow:hidden}
 #source-view{display:none;flex:1;background:var(--bg-content);color:var(--text-pri);border:none;outline:none;padding:20px 24px;font-family:var(--font-mono);font-size:13px;line-height:1.75;resize:none;tab-size:2}
 #source-view.active{display:block}
+#note-bar{position:fixed;z-index:1500;display:flex;background:var(--bg-overlay);border:1px solid var(--border2);border-radius:7px;box-shadow:0 4px 16px rgba(0,0,0,.4);overflow:hidden}
+#note-bar button{padding:6px 11px;font-size:12px;background:none;border:none;color:var(--text-pri);white-space:nowrap}
+#note-bar button:hover{background:var(--bg-hover)}
+#note-bar button+button{border-left:1px solid var(--border)}
+#note-pop{position:fixed;z-index:1600;width:300px;max-width:94vw;padding:11px;display:flex;flex-direction:column;gap:9px;background:var(--bg-overlay);border:1px solid var(--border2);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#note-text{height:96px;resize:vertical;line-height:1.5}
+.note-quote{font-size:12px;line-height:1.5;color:var(--text-sec);border-left:3px solid #f2c94c;padding-left:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#notes-panel{width:290px;flex-shrink:0;display:flex;flex-direction:column;background:var(--bg-sidebar);border-left:1px solid var(--border);overflow:hidden}
+#notes-head{display:flex;gap:4px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--border)}
+#notes-search{margin:8px 8px 4px;width:auto}
+#notes-list{flex:1;overflow-y:auto;padding:4px 8px 12px}
+.note-group{font-size:11px;font-weight:700;color:var(--text-dim);padding:12px 2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-item{padding:9px 10px;margin:6px 0;border:1px solid var(--border);border-radius:6px;background:var(--bg-content);cursor:pointer}
+.note-item:hover,.note-item:focus-visible{border-color:var(--accent);outline:none}
+.note-body{font-size:13px;line-height:1.55;color:var(--text-pri);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
+.note-warn{font-size:11px;color:#e09050;margin-top:6px}
+.note-foot{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:11px;color:var(--text-dim)}
+.note-foot span{flex:1}
+.note-foot button{background:none;border:none;font-size:11px;color:var(--text-sec);padding:1px 4px}
+.note-foot button:hover{color:var(--accent)}
+#note-bar.hidden,#note-pop.hidden,#notes-panel.hidden{display:none}
+@media(max-width:900px){#notes-panel{position:absolute;right:0;top:0;bottom:0;z-index:140;box-shadow:-4px 0 18px rgba(0,0,0,.35)}}
 #to-top{position:absolute;right:26px;bottom:20px;z-index:40;padding:6px 12px;font-size:12px;border:1px solid var(--border2);border-radius:16px;background:var(--bg-overlay);color:var(--text-pri);box-shadow:0 3px 12px rgba(0,0,0,.3);opacity:.75}
 #to-top:hover{opacity:1;border-color:var(--accent)}
 #to-top.hidden{display:none}
@@ -509,6 +531,7 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
               <div class="export-item" id="exp-email">✉ Send via Email</div>
             </div>
           </div>
+          <button class="tb-btn" id="tb-notes"  title="Notes and highlights">📝 Notes<span id="notes-count"></span></button>
           <button class="tb-btn" id="tb-print"  title="Print page">🖨 Print</button>
           <button class="tb-btn" id="tb-attach" title="Attach file — or drag & drop / paste files here">📎 Attach</button>
           <div style="position:relative">
@@ -539,6 +562,30 @@ body.mac-app #tab-bar{padding-left:78px} /* clear the macOS window buttons */
       <div class="nps-icon">📝</div>
       <div style="font-size:13px">Select a page or click <strong>＋ New Page</strong></div>
     </div>
+  </div>
+  <div id="notes-panel" class="hidden">
+    <div id="notes-head">
+      <button class="tb-btn" id="notes-tab-page">This page</button>
+      <button class="tb-btn" id="notes-tab-all">All</button>
+      <button class="tb-btn" id="notes-add-page" title="Add a note about the whole page" style="margin-left:auto">＋ Page note</button>
+      <button class="tb-btn" id="notes-close" aria-label="Close notes">✕</button>
+    </div>
+    <input class="dlg-input" id="notes-search" type="text" placeholder="Search notes…" autocomplete="off" spellcheck="false">
+    <div id="notes-list"></div>
+  </div>
+</div>
+
+<div id="note-bar" class="hidden">
+  <button id="note-add">📝 Add note</button>
+  <button id="note-mark" title="Highlight without a note">🖍 Highlight</button>
+</div>
+<div id="note-pop" class="hidden" role="dialog" aria-label="Note">
+  <div class="note-quote" id="note-pop-quote"></div>
+  <textarea class="dlg-input" id="note-text" placeholder="Write a note… (Ctrl+Enter to save)"></textarea>
+  <div class="dlg-btns">
+    <button class="tb-btn" id="note-del" style="margin-right:auto">🗑 Delete</button>
+    <button class="tb-btn" id="note-cancel">Cancel</button>
+    <button class="tb-btn btn-primary" id="note-save">Save</button>
   </div>
 </div>
 
@@ -1081,7 +1128,12 @@ const State = {
   <li>Switch light/dark theme with the 🌙 button in the top-right</li>
 </ul>
 
-<h2>What's New — v2026.12.30b</h2>
+<h2>What's New — v2026.12.30c</h2>
+<ul>
+  <li>📝 <strong>Notes on any passage</strong> — select some text, then click <strong>Add note</strong> or <strong>Highlight</strong>. Click <strong>📝 Notes</strong> in the toolbar to see, search and jump to all your notes.</li>
+</ul>
+
+<h2>v2026.12.30b</h2>
 <ul>
   <li>🔖 <strong>Continue where you stopped</strong> — long pages reopen at the place you were reading. Click <strong>↑ Top</strong> at the bottom right to go back to the beginning.</li>
 </ul>
@@ -1500,6 +1552,341 @@ function readingTracker(root, box, report){
   };
 }
 
+/* ============================================================ NOTES ON A PASSAGE */
+// Finds and highlights noted passages, and reports selections and clicks. Like readingTracker it is
+// also copied into the iframe of full HTML pages, so it must stay self-contained.
+// A passage is stored as its text plus the text around it, compared without whitespace. The page
+// itself is never changed: highlights are drawn with the CSS Custom Highlight API.
+function noteTracker(getRoot, box, post){
+  const AROUND=32, MAX=5000;
+  let list=[], ranges=new Map(), sent='', timer=0, wait=300, down=false, selTimer=0, again=[];
+  const on=(t,fn)=>(box||window).addEventListener(t,fn,{capture:true,passive:true});
+  const strip=t=>t.replace(/\s+/g,'');
+  const css=new CSSStyleSheet();
+  css.replaceSync('::highlight(folio-note){background-color:#ffe27a;color:#222}::highlight(folio-note-now){background-color:#ffb03a;color:#222}');
+  document.adoptedStyleSheets=[...document.adoptedStyleSheets,css];
+
+  const read=()=>{
+    const nodes=[], at=[], parts=[]; let n, len=0;
+    const w=document.createTreeWalker(getRoot(),NodeFilter.SHOW_TEXT);
+    while((n=w.nextNode())){
+      const t=strip(n.data);
+      if(!t||n.parentElement?.closest('script,style,noscript,textarea,template')) continue;
+      nodes.push(n); at.push(len); parts.push(t); len+=t.length;
+    }
+    return {nodes,at,text:parts.join('')};
+  };
+  // Position in the stripped text -> place in the document
+  const point=(ix,pos,end)=>{
+    let lo=0, hi=ix.at.length-1;
+    const p=end?pos-1:pos; // an end belongs to the character before it
+    while(lo<hi){ const m=(lo+hi+1)>>1; if(ix.at[m]<=p) lo=m; else hi=m-1; }
+    const node=ix.nodes[lo]; let left=p-ix.at[lo];
+    for(let i=0;i<node.data.length;i++) if(!/\s/.test(node.data[i])&&left--===0) return [node,end?i+1:i];
+    return [node,node.data.length];
+  };
+  const locate=(ix,note)=>{
+    const T=ix.text, q=strip(note.quote), pre=note.pre||'', post_=note.post||'';
+    let best=null, count=0;
+    for(let i=T.indexOf(q);i>=0&&count<2000;i=T.indexOf(q,i+1),count++){
+      let score=0;
+      for(let k=1;k<=pre.length&&T[i-k]===pre[pre.length-k];k++) score++;
+      for(let k=0;k<post_.length&&T[i+q.length+k]===post_[k];k++) score++;
+      const far=Math.abs(i-(note.pos||0));
+      if(!best||score>best.score||(score===best.score&&far<best.far)) best={a:i,b:i+q.length,score,far};
+    }
+    // A short phrase is only trusted when some of the text around it still matches
+    if(best&&(q.length>=20||best.score>=Math.min(8,pre.length+post_.length))) return best;
+    // The passage itself was edited: use what still stands before and after it
+    if(pre.length>=12&&post_.length>=12){
+      const i=T.indexOf(pre), a=i+pre.length, b=i<0?-1:T.indexOf(post_,a);
+      if(b>a&&b-a<=q.length*2+50) return {a,b};
+    }
+    return null;
+  };
+  const paint=now=>{
+    if(!window.Highlight||!CSS.highlights) return;
+    CSS.highlights.set('folio-note',new Highlight(...ranges.values()));
+    const r=now&&ranges.get(now), h=new Highlight(...(r?[r]:[])); h.priority=1;
+    CSS.highlights.set('folio-note-now',h);
+  };
+  const anchor=()=>{
+    clearTimeout(timer); timer=0;
+    if(!getRoot()) return;
+    const t0=performance.now(), found={}; ranges=new Map();
+    if(list.length){
+      const ix=read();
+      for(const n of list){
+        const hit=ix.text&&locate(ix,n);
+        found[n.id]=hit?hit.a:-1;
+        if(!hit) continue;
+        const r=document.createRange(); r.setStart(...point(ix,hit.a)); r.setEnd(...point(ix,hit.b,true));
+        ranges.set(n.id,r);
+      }
+    }
+    wait=Math.max(300,(performance.now()-t0)*20); // stay light on pages that change all the time
+    paint();
+    const msg=JSON.stringify(found);
+    if(msg!==sent){ sent=msg; post({t:'located',found}); }
+  };
+  new MutationObserver(()=>{ if(list.length&&!timer) timer=setTimeout(anchor,wait); })
+    .observe(box||document.documentElement,{childList:true,characterData:true,subtree:true});
+
+  const rectOf=r=>{ const b=r.getBoundingClientRect(); return {x:b.left,y:b.top,w:b.width,h:b.height,view:innerWidth}; };
+  const selection=()=>{
+    const sel=getSelection(), root=getRoot();
+    if(!sel.rangeCount||sel.isCollapsed||!root?.contains(sel.getRangeAt(0).commonAncestorContainer)) return post({t:'gone'});
+    const r=sel.getRangeAt(0), ix=read(); let a=-1, b=0, quote='', block=null;
+    ix.nodes.forEach((n,i)=>{
+      if(!r.intersectsNode(n)) return;
+      const from=n===r.startContainer?r.startOffset:0, to=n===r.endContainer?r.endOffset:n.data.length;
+      const piece=n.data.slice(from,to); if(!strip(piece)) return;
+      if(a<0) a=ix.at[i]+strip(n.data.slice(0,from)).length;
+      b=ix.at[i]+strip(n.data.slice(0,to)).length;
+      const own=n.parentElement.closest('p,li,td,th,h1,h2,h3,h4,h5,h6,div,pre,blockquote,dt,dd,section,article');
+      quote+=(block&&own!==block?' ':'')+piece; block=own;
+    });
+    if(a<0) return post({t:'gone'});
+    post({t:'sel',rect:rectOf(r),long:quote.length>MAX,
+      anchor:{quote:quote.replace(/\s+/g,' ').trim().slice(0,MAX),pre:ix.text.slice(Math.max(0,a-AROUND),a),post:ix.text.slice(b,b+AROUND),pos:a}});
+  };
+  const check=ms=>{ clearTimeout(selTimer); selTimer=setTimeout(selection,ms); };
+  on('pointerdown',()=>{ down=true; again.forEach(clearTimeout); post({t:'down'}); });
+  on('wheel',()=>again.forEach(clearTimeout));
+  on('scroll',()=>post({t:'gone'}));
+  window.addEventListener('pointerup',()=>{ if(down){ down=false; check(10); } },true);
+  document.addEventListener('selectionchange',()=>{ if(!down) check(250); });
+  // A click inside selected text clears the selection only after this event, so look a moment later
+  on('click',e=>setTimeout(()=>{
+    if(!getSelection().isCollapsed||e.target.closest?.('a,button,input,select,textarea,summary,label')) return;
+    let hit=null;
+    for(const [id,r] of ranges) for(const b of r.getClientRects())
+      if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom&&(!hit||r.toString().length<hit.size)) hit={id,b,size:r.toString().length};
+    if(hit) post({t:'click',id:hit.id,rect:{x:hit.b.left,y:hit.b.top,w:hit.b.width,h:hit.b.height,view:innerWidth}});
+  }));
+  const show=id=>{
+    const r=ranges.get(id); if(!r) return;
+    for(let d=r.startContainer.parentElement;d;d=d.parentElement) if(d.tagName==='DETAILS') d.open=true;
+    const el=r.startContainer.parentElement;
+    el.scrollIntoView({block:'center',behavior:'instant'});
+    // The element may be much taller than the passage: bring the passage itself to the middle
+    let s=el;
+    while(s&&s!==box&&!(/auto|scroll/.test(getComputedStyle(s).overflowY)&&s.scrollHeight>s.clientHeight+1)) s=s.parentElement;
+    if(!s||s===document.body&&document.scrollingElement!==s&&getComputedStyle(document.documentElement).overflowY==='visible') s=document.scrollingElement;
+    const b=r.getClientRects()[0]; if(!b) return;
+    const doc=s===document.scrollingElement, v=doc?{top:0,height:innerHeight}:s.getBoundingClientRect();
+    s.scrollBy({top:(b.top-v.top-v.height*.4)/(doc?1:v.height/s.offsetHeight||1),behavior:'instant'});
+  };
+  return {
+    set(l){ list=l.filter(n=>n.quote); sent=''; anchor(); },
+    reveal(id){
+      if(!ranges.has(id)) return;
+      again.forEach(clearTimeout);
+      show(id); paint(id);
+      again=[300,900].map(ms=>setTimeout(()=>show(id),ms)); // images may still move the text
+      setTimeout(()=>paint(),2500);
+    },
+  };
+}
+
+const Notes = {
+  _dom:null, _sel:null, _pop:null, _tab:'page', _found:null, _goto:null,
+  of(pg){ return Array.isArray(pg?.notes)?pg.notes:[]; },
+  // Notes from a backup file or from a page's own script are untrusted: keep only known, checked fields
+  clean(raw){
+    const str=(v,n)=>typeof v==='string'?v.slice(0,n):'', now=new Date().toISOString();
+    const iso=v=>typeof v==='string'&&!isNaN(Date.parse(v))?new Date(v).toISOString():now;
+    return (Array.isArray(raw)?raw:[]).filter(n=>n&&typeof n.id==='string'&&/^[\w-]{1,80}$/.test(n.id)).map(n=>({id:n.id,
+      ...this._anchor(n),text:str(n.text,100000),createdAt:iso(n.createdAt),modifiedAt:iso(n.modifiedAt)}));
+  },
+  _anchor(n){
+    const str=(v,m)=>typeof v==='string'?v.slice(0,m):'';
+    return {quote:str(n.quote,5000),pre:str(n.pre,32),post:str(n.post,32),pos:Number.isFinite(n.pos)?n.pos:0};
+  },
+  // Both sets of notes, keeping the newer version of each
+  union(a,b){
+    const m=new Map(a.map(n=>[n.id,n]));
+    b.forEach(n=>{ const c=m.get(n.id); if(!c||Date.parse(n.modifiedAt)>Date.parse(c.modifiedAt)) m.set(n.id,n); });
+    return [...m.values()];
+  },
+
+  init(){
+    const box=document.getElementById('rendered-view'), $=id=>document.getElementById(id);
+    this._dom=noteTracker(()=>box,box,m=>{ if(!this._frame()) this.receive(m); });
+    const on=(id,fn)=>$(id).addEventListener('click',fn);
+    $('note-bar').addEventListener('mousedown',e=>e.preventDefault()); // keep the selection
+    on('note-add',()=>{ const s=this._sel; this.hideBar(); if(s) this.open({pageId:s.pageId,anchor:s.anchor},s.rect); });
+    on('note-mark',()=>{ const s=this._sel; this.hideBar(); if(s) this._create(s.pageId,s.anchor,''); });
+    on('note-save',()=>this.commit()); on('note-cancel',()=>this.close());
+    on('note-del',()=>{ const p=this._pop; this.close(); if(p) this.remove(p.pageId,p.id); });
+    $('note-pop').addEventListener('keydown',e=>{
+      if(e.key==='Escape'){ e.stopPropagation(); this.close(); }
+      if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); this.commit(); }
+    });
+    document.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('#note-bar')) this.hideBar();
+      if(!e.target.closest('#note-pop')) this._leave();
+    });
+    on('tb-notes',()=>this.toggle()); on('notes-close',()=>this.toggle(false));
+    on('notes-tab-page',()=>{ this._tab='page'; this.render(); }); on('notes-tab-all',()=>{ this._tab='all'; this.render(); });
+    on('notes-add-page',e=>{ const b=e.currentTarget.getBoundingClientRect(); if(State.activePage()) this.open({pageId:State.activePageId,anchor:null},b); });
+    $('notes-search').addEventListener('input',()=>this.render());
+    window.addEventListener('beforeunload',()=>this._keep());
+    $('notes-panel').classList.toggle('hidden',!Prefs.get('notesOpen',false));
+  },
+  _frame(){ return document.querySelector('#rendered-view iframe[data-page-id]'); },
+  _send(m){ this._frame()?.contentWindow?.postMessage(m,'*'); },
+  _shown(){ return document.getElementById('rendered-view').classList.contains('active'); },
+
+  // Called by the editor
+  onPage(id){ // another page is about to be shown
+    this.hideBar();
+    if(this._gotoPage!==id) this._goto=null;
+    if(this._pop&&this._pop.pageId!==id) this._keep();
+  },
+  onRender(){
+    this.hideBar(); this._found=null;
+    this._dom?.set(this._frame()?[]:this.of(State.activePage()));
+    this.render();
+  },
+  // Messages from the page: from the iframe these are untrusted
+  receive(m){
+    const pg=State.activePage(); if(!m||!pg) return;
+    if(m.t==='ready') this._send({_folio:'notes',list:this.of(pg)});
+    else if(m.t==='gone') this.hideBar();
+    else if(m.t==='down'){ this.hideBar(); this._leave(); }
+    else if(m.t==='sel'&&m.anchor&&this._shown()) this._showBar(pg.id,this._anchor(m.anchor),m.rect,m.long);
+    else if(m.t==='click'){ const n=this.of(pg).find(n=>n.id===m.id); if(n) this.open({pageId:pg.id,id:n.id},this._place(m.rect)); }
+    else if(m.t==='located'&&m.found&&typeof m.found==='object'){
+      this._found=new Map(Object.entries(m.found).filter(([,v])=>Number.isFinite(v)));
+      this.render();
+      if(this._goto&&this._found.get(this._goto)>=0){ const id=this._goto; this._goto=null; this._reveal(id); }
+    }
+  },
+  _reveal(id){ if(this._frame()) this._send({_folio:'reveal',id}); else this._dom.reveal(id); },
+
+  // Page coordinates -> window coordinates, whatever the zoom (older Chromium reports unzoomed sizes)
+  _place(r){
+    const num=v=>Number.isFinite(v)?v:0, pane=document.getElementById('editor-pane').getBoundingClientRect();
+    const rv=document.getElementById('rendered-view').getBoundingClientRect(), k=rv.width?pane.width/rv.width:1, f=this._frame();
+    let x=num(r?.x)*k, y=num(r?.y)*k, z=k;
+    if(f){ const b=f.getBoundingClientRect(); z=b.width*k/(num(r?.view)||b.width); x=b.left*k+num(r?.x)*z; y=b.top*k+num(r?.y)*z; }
+    const top=Math.min(Math.max(y,pane.top),pane.bottom), bottom=Math.min(Math.max(y+num(r?.h)*z,pane.top),pane.bottom);
+    return {left:x,right:x+num(r?.w)*z,top,bottom};
+  },
+  _float(el,b,w,h){
+    const top=b.bottom+8+h<innerHeight?b.bottom+8:Math.max(8,b.top-h-8);
+    el.style.left=Math.max(8,Math.min((b.left+b.right)/2-w/2,innerWidth-w-8))+'px'; el.style.top=top+'px';
+  },
+  _showBar(pageId,anchor,rect,long){
+    if(!anchor.quote) return this.hideBar();
+    const el=document.getElementById('note-bar'), at=this._place(rect);
+    this._sel={pageId,anchor,rect:at};
+    el.querySelectorAll('button').forEach(b=>{ b.disabled=!!long; b.title=long?'This selection is too long for a note':''; });
+    el.classList.remove('hidden'); this._float(el,at,el.offsetWidth,el.offsetHeight);
+  },
+  hideBar(){ this._sel=null; document.getElementById('note-bar').classList.add('hidden'); },
+
+  /* ---- editing ---- */
+  open(p,at){
+    this._keep();
+    const n=p.id&&this.of(State.page(p.pageId)).find(n=>n.id===p.id);
+    const el=document.getElementById('note-pop'), ta=document.getElementById('note-text'), q=document.getElementById('note-pop-quote');
+    this._pop={...p,was:n?n.text:''}; ta.value=this._pop.was;
+    q.textContent=(n||p.anchor)?.quote||'Note about the whole page';
+    document.getElementById('note-del').style.display=n?'':'none';
+    el.classList.remove('hidden'); this._float(el,at,el.offsetWidth,el.offsetHeight); ta.focus();
+  },
+  close(){ this._pop=null; document.getElementById('note-pop').classList.add('hidden'); },
+  _dirty(){ return this._pop&&document.getElementById('note-text').value.trim()!==this._pop.was.trim(); },
+  _leave(){ if(this._pop&&!this._dirty()) this.close(); }, // clicked elsewhere; unsaved text stays open
+  _keep(){ if(this._dirty()) this.commit(); else this.close(); }, // never lose typed text
+  commit(){
+    const p=this._pop; if(!p) return;
+    const text=document.getElementById('note-text').value.trim(); this.close();
+    if(!p.id){ if(text||p.anchor?.quote) this._create(p.pageId,p.anchor,text); return; }
+    const pg=State.page(p.pageId), now=new Date().toISOString();
+    if(this.of(pg).some(n=>n.id===p.id)) this._store(pg,this.of(pg).map(n=>n.id===p.id?{...n,text,modifiedAt:now}:n));
+    else if(text) this._create(p.pageId,null,text); // the note vanished meanwhile (sync): keep the words
+  },
+  _create(pageId,anchor,text){
+    const pg=State.page(pageId); if(!pg) return Toast.show('This page no longer exists, so the note was not saved.');
+    if(anchor){ if(this._frame()) this._send({_folio:'deselect'}); else getSelection().removeAllRanges(); } // show the highlight
+    const now=new Date().toISOString();
+    this._store(pg,[...this.of(pg),{id:'nt_'+Utils.uuid(),...this._anchor(anchor||{}),text,createdAt:now,modifiedAt:now}]);
+  },
+  remove(pageId,id){
+    const pg=State.page(pageId), n=this.of(pg).find(n=>n.id===id); if(!n) return;
+    this._store(pg,this.of(pg).filter(x=>x!==n));
+    Toast.show('Note deleted','Undo',()=>{ const p=State.page(pageId); if(p) this._store(p,this.union(this.of(p),[n])); });
+  },
+  _store(pg,notes){
+    Pages.update(pg.id,{notes});
+    if(pg.id===State.activePageId&&this._shown()){ if(this._frame()) this._send({_folio:'notes',list:notes}); else this._dom.set(notes); }
+    this.render();
+  },
+
+  /* ---- panel ---- */
+  toggle(open){
+    const el=document.getElementById('notes-panel');
+    el.classList.toggle('hidden',open===undefined?undefined:!open);
+    Prefs.set('notesOpen',!el.classList.contains('hidden')); this.render();
+  },
+  go(pageId,id){
+    const pg=State.page(pageId), n=this.of(pg).find(n=>n.id===id); if(!n||!State.isLive(pg.notebookId)) return;
+    if(pageId===State.activePageId&&this._shown()){ if(n.quote) this._reveal(id); else Reading.toTop(); return; }
+    Editor._setPageMode(pageId,'rendered');
+    this._goto=n.quote?id:null; this._gotoPage=pageId;
+    setTimeout(()=>{ if(this._goto===id) this._goto=null; },5000); // the passage is not there
+    if(pageId===State.activePageId) return Editor._applyViewMode('rendered');
+    Editor.saveNow(); State.activeNotebookId=pg.notebookId; State.activePageId=pageId; State.flush();
+    UI.renderAll(); Editor.loadPage(pageId);
+  },
+  render(){
+    const pg=State.activePage(), $=id=>document.getElementById(id), count=this.of(pg).length;
+    $('notes-count').textContent=count?` (${count})`:'';
+    const panel=$('notes-panel'), open=!panel.classList.contains('hidden');
+    $('tb-notes').classList.toggle('active',open);
+    if(!open) return;
+    const pages=State.livePages().filter(p=>this.of(p).length), all=this._tab==='all';
+    $('notes-tab-page').textContent='This page'+(count?` (${count})`:'');
+    $('notes-tab-all').textContent=`All (${pages.reduce((t,p)=>t+this.of(p).length,0)})`;
+    $('notes-tab-page').classList.toggle('active',!all); $('notes-tab-all').classList.toggle('active',all);
+    $('notes-add-page').disabled=!pg;
+    const q=$('notes-search').value.trim().toLowerCase(), list=$('notes-list'), top=list.scrollTop; list.innerHTML='';
+    const order=id=>State.notebook(id)?.order??0;
+    const shown=all?pages.sort((a,b)=>order(a.notebookId)-order(b.notebookId)||a.title.localeCompare(b.title)):pg?[pg]:[];
+    for(const p of shown){
+      const here=p.id===State.activePageId&&this._found, pos=n=>!n.quote?-1:here?(here.get(n.id)??-1)>=0?here.get(n.id):Infinity:n.pos;
+      const hits=this.of(p).filter(n=>!q||(n.text+' '+n.quote).toLowerCase().includes(q)).sort((a,b)=>pos(a)-pos(b)||a.createdAt.localeCompare(b.createdAt));
+      if(!hits.length) continue;
+      if(all){
+        const g=document.createElement('div'); g.className='note-group';
+        g.textContent=g.title=`${State.notebook(p.notebookId)?.name??''} › ${p.title||'Untitled Page'}`; list.append(g);
+      }
+      hits.forEach(n=>list.append(this._item(p,n,here&&n.quote&&pos(n)===Infinity)));
+    }
+    if(!list.children.length){
+      const e=document.createElement('div'); e.className='empty-msg';
+      e.textContent=q?'No matching notes.':all?'No notes yet.':'No notes on this page. Select some text to add one.'; list.append(e);
+    }
+    list.scrollTop=top;
+  },
+  _item(p,n,lost){
+    const add=(to,tag,cls,text)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; to.append(e); return e; };
+    const el=document.createElement('div'); el.className='note-item'; el.tabIndex=0; el.dataset.id=n.id;
+    if(n.quote) add(el,'div','note-quote',n.quote); else add(el,'div','note-foot','📄 Whole page');
+    if(n.text) add(el,'div','note-body',n.text);
+    if(lost) add(el,'div','note-warn','⚠ This text is no longer on the page.');
+    const foot=add(el,'div','note-foot'); add(foot,'span','',Utils.formatDate(n.modifiedAt));
+    add(foot,'button','','Edit').addEventListener('click',e=>{ e.stopPropagation(); this.open({pageId:p.id,id:n.id},el.getBoundingClientRect()); });
+    add(foot,'button','','Delete').addEventListener('click',e=>{ e.stopPropagation(); this.remove(p.id,n.id); });
+    el.addEventListener('click',()=>this.go(p.id,n.id));
+    el.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target===el) this.go(p.id,n.id); });
+    return el;
+  },
+};
+
 const Reading = {
   _dom:null, _domPage:null, _pos:null, _saveTimer:0,
   init(){
@@ -1533,7 +1920,7 @@ const Reading = {
   enterDom(resume){
     const box=document.getElementById('rendered-view');
     this._domPage=State.activePageId;
-    if(!resume) return this._dom?.resume(null);
+    if(!resume||Notes._goto) return this._dom?.resume(null);
     const p=this.get(this._domPage);
     if(!p) box.scrollTop=0;
     this._dom?.resume(p);
@@ -1644,7 +2031,7 @@ const Editor = {
     Reading.leaveDom();
     if(type==='html' && Utils.isFullDoc(content)){
       container.style.cssText='padding:0;overflow:hidden;display:flex;flex-direction:column;';
-      const place=hlQ?null:Reading.get(State.activePageId); // a search jumps to its match instead
+      const place=hlQ||Notes._goto?null:Reading.get(State.activePageId); // a search or note jumps to its match instead
       container.innerHTML='';
       const f=document.createElement('iframe');
       f.style.cssText='flex:1;width:100%;border:none;min-height:0;display:block;';
@@ -1697,8 +2084,15 @@ var reading=(${readingTracker})(document.documentElement,null,function(p){window
 var place=${JSON.stringify(place).replace(/</g,'\\u003c')};
 if(place)document.addEventListener('DOMContentLoaded',function(){reading.resume(place);});
 window.addEventListener('message',function(e){
-  if(e.source===window.parent&&e.data&&e.data._folio==='toTop')reading.toTop();
+  if(e.source!==window.parent||!e.data)return;
+  if(e.data._folio==='toTop')reading.toTop();
+  else if(e.data._folio==='notes')notes.set(e.data.list);
+  else if(e.data._folio==='deselect')getSelection().removeAllRanges();
+  else if(e.data._folio==='reveal'){reading.resume(null);notes.reveal(e.data.id);}
 });
+var tell=function(m){window.parent.postMessage({_folio:'note',m:m},'*');};
+var notes=(${noteTracker})(function(){return document.body;},null,tell);
+document.addEventListener('DOMContentLoaded',function(){tell({t:'ready'});});
 // The iframe swallows wheel/key events, so forward Folio's zoom and sidebar shortcuts
 window.addEventListener('wheel',function(e){
   if(!e.ctrlKey&&!e.metaKey)return;
@@ -1742,13 +2136,14 @@ window.addEventListener('keydown',function(e){
       if(type==='html') this._mathRender(container);
       Reading.enterDom(!hlQ);
     }
-    Reading.refresh();
+    Reading.refresh(); Notes.onRender();
   },
 
   loadPage(pageId, hlQ=''){
+    Notes.onPage(pageId);
     const pg=pageId?State.page(pageId):null;
     const pv=document.getElementById('page-view'), nps=document.getElementById('no-page-state');
-    if(!pg){ pv.style.display='none'; nps.style.display='flex'; return; }
+    if(!pg){ pv.style.display='none'; nps.style.display='flex'; Notes.render(); return; }
     pv.style.display='flex'; nps.style.display='none';
     history.replaceState(null,'','#page='+pg.id);
     document.getElementById('page-title-input').value=pg.title;
@@ -1771,6 +2166,7 @@ window.addEventListener('keydown',function(e){
     if(mode==='source'){
       src.classList.add('active'); ren.classList.remove('active');
       btn.textContent='Source'; btn.classList.add('active');
+      Notes.hideBar(); Notes.render();
     } else {
       ren.classList.add('active'); src.classList.remove('active');
       btn.textContent='Rendered'; btn.classList.remove('active');
@@ -2868,6 +3264,7 @@ const Backup = {
         attachments:(Array.isArray(p.attachments)?p.attachments:[]).filter(a=>a&&okId(a.id)).map(a=>({id:a.id,name:str(a.name)||'file',
           size:num(a.size),type:str(a.type)||'application/octet-stream',addedAt:iso(a.addedAt)})),
         createdAt:iso(p.createdAt),modifiedAt:iso(p.modifiedAt)};
+      const notes=Notes.clean(p.notes); if(notes.length) pg.notes=notes;
       if(p.trashedAt){
         const f=p.trashFrom||{};
         pg.trashedAt=iso(p.trashedAt);
@@ -2911,13 +3308,15 @@ const Backup = {
     let added=0, updated=0;
     for(const p of d.pages){
       const cur=byId.get(p.id);
-      if(!cur){ pages.push({...p}); added++; }
-      else if(Date.parse(p.modifiedAt)>(Date.parse(cur.modifiedAt)||0)){
+      if(!cur){ pages.push({...p}); added++; continue; }
+      const had=Notes.of(cur), notes=Notes.union(had,Notes.of(p)), gained=notes.some(n=>!had.includes(n));
+      if(gained) cur.notes=notes;
+      if(Date.parse(p.modifiedAt)>(Date.parse(cur.modifiedAt)||0)){
         const have=new Set(p.attachments.map(a=>a.id));
         Object.assign(cur,{title:p.title,content:p.content,contentType:p.contentType,modifiedAt:p.modifiedAt,
           attachments:[...p.attachments,...(cur.attachments||[]).filter(a=>!have.has(a.id))]});
         updated++;
-      }
+      } else if(gained) updated++;
     }
     return {...this._tidy(notebooks,pages),addedNbs:newNbs.length,added,updated};
   },
@@ -3407,7 +3806,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   State.init();
   SidebarUI.init();
   TabScroll.init();
-  Reading.init();
+  Reading.init(); Notes.init();
   ZoomUI.init();
 
   // Try to load from linked folder (overrides localStorage if successful)
@@ -3554,7 +3953,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   src.addEventListener('keydown',e=>{
     if(e.key==='Tab'){e.preventDefault();const s=src.selectionStart,en=src.selectionEnd;src.setRangeText('  ',s,en,'end');Editor.onInput();}
   });
-  document.getElementById('rendered-view').addEventListener('dblclick',()=>{Editor.ensureSourceMode();State.flush();});
+  document.getElementById('rendered-view').addEventListener('dblclick',()=>{if(Notes._pop) return; Editor.ensureSourceMode();State.flush();});
 
   // Toolbar
   document.getElementById('tb-bold').addEventListener('click',()=>Editor.applyFormat('bold'));
@@ -3761,6 +4160,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(!e.data||!frame||e.source!==frame.contentWindow) return;
     if(e.data._folio==='zoomWheel'&&Number.isFinite(e.data.d)) ZoomUI.onWheel(e.data.d,e.data.m);
     else if(e.data._folio==='reading') Reading.set(frame.dataset.pageId,e.data.pos);
+    else if(e.data._folio==='note'&&frame.dataset.pageId===State.activePageId) Notes.receive(e.data.m);
     else if(e.data._folio==='used') frame.dataset.used='1';
     else if(e.data._folio==='badLink') Toast.show('This link points to a local file, so Folio cannot open it.');
     else if(e.data._folio==='key'){ if(e.data.key==='\\') SidebarUI.toggle(); else ZoomUI.onKey(e.data.key); }

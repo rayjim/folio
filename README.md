@@ -16,6 +16,7 @@ Open `notes.html` directly in Chrome or Edge. All data is stored in your browser
 | **Page tree** | Up to 4 levels deep (depth 0–3); drag to reorder and re-nest |
 | **Indent / Unindent** | Drag pages to change nesting, or use right-click → Indent / Unindent |
 | **HTML rendering** | Full `<!DOCTYPE html>` docs rendered in sandboxed iframes; HTML fragments rendered with DOMPurify |
+| **Notes & highlights** | Select text to add a note or highlight; 📝 Notes lists them for this page or all pages, with search and jump. Page content is never changed |
 | **Reading position** | Pages reopen where you stopped reading (remembered per device); **↑ Top** returns to the beginning |
 | **External links** | Web links in notes open in the default browser (a new tab in browser mode), including same-page links, script buttons and links in embedded frames (desktop app); email and phone links open their default app; in-page anchors still scroll |
 | **Version info** | Help → About Folio shows the installed version; the version is set in `package.json` and must match the release tag |
@@ -251,6 +252,8 @@ Tests are written in vanilla JS with no external test framework dependency.
 ```
 
 `parentId: null` = root page. Set to another page's `id` for a sub-page (max depth: 3, i.e. 4 levels).  
+`notes` (optional): `[{ id, quote, pre, post, pos, text, createdAt, modifiedAt }]` — notes and highlights; `quote` is the marked text (empty for a whole-page note), `pre`/`post` the text around it.
+
 `contentType`: `"html"` | `"markdown"` | `"text"` — auto-detected on paste, manually overridable via the badge in the toolbar.
 
 ### Attachment (inside `page.attachments[]`)

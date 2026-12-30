@@ -6,6 +6,18 @@ Versions follow `vYYYY.MM.DD` (date of release).
 
 ---
 
+## [v2026.12.30c] — 2026-12-30
+
+### Added
+- **Notes on any passage** — select text in a page and choose Add note or Highlight. Click a highlight to read, edit or delete its note.
+- **Notes panel** — 📝 Notes in the toolbar lists the notes of this page or of all pages, with search. Click a note to jump to its passage. Page notes apply to a whole page.
+- Notes are stored with the page but never change its content. They are included in backups, folder sync, moves and the Trash, and left out of exports. If the text of a passage disappears, its note is kept and marked.
+
+### Changed
+- Merging a backup also adds notes that are missing from existing pages.
+
+---
+
 ## [v2026.12.30b] — 2026-12-30
 
 ### Added
