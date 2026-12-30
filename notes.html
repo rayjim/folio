@@ -1518,7 +1518,8 @@ const Editor = {
       container.innerHTML='';
       const f=document.createElement('iframe');
       f.style.cssText='flex:1;width:100%;border:none;min-height:0;display:block;';
-      f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals');
+      f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals'+
+        (IS_ELECTRON?' allow-top-navigation-by-user-activation':'')); // main.js sends these to the browser
       f.dataset.pageId=State.activePageId||'';
       let src=content;
       try{
@@ -1533,7 +1534,20 @@ document.addEventListener('click',function(e){
   var t=document.getElementById(id)||document.querySelector('[name="'+id+'"]');
   if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});}
 });
-// Other links open outside Folio. On window, so the page's own click handlers go first.
+window.addEventListener('pointerdown',function(){window.parent.postMessage({_folio:'used'},'*');},{capture:true,once:true});
+// Links and forms that would replace this page open outside Folio. Set early (capture), so it
+// also works when the page's own handlers stop the event.
+var outside=function(h){try{return /^(https?|mailto|tel):$/.test(new URL(h,document.baseURI).protocol);}catch(_){return false;}};
+window.addEventListener('click',function(e){
+  var a=e.composedPath().find(function(n){return n.matches&&n.matches('a,area');});
+  var h=a&&(a.getAttribute('href')||a.getAttribute('xlink:href'));
+  if(h&&h[0]!=='#'&&outside(h)){a.setAttribute('target','_blank');a.setAttribute('rel','noopener');}
+},true);
+window.addEventListener('submit',function(e){
+  var h=(e.submitter&&e.submitter.getAttribute('formaction'))||e.target.getAttribute('action');
+  if(h&&outside(h)){e.target.target='_blank';if(e.submitter)e.submitter.removeAttribute('formtarget');}
+},true);
+// Anchors and dead links. On window, so the page's own click handlers go first.
 window.addEventListener('click',function(e){
   var a=e.target.closest&&e.target.closest('a,area');
   var h=a&&(a.getAttribute('href')||a.getAttribute('xlink:href'));
@@ -1544,7 +1558,8 @@ window.addEventListener('click',function(e){
     return;
   }
   var u; try{u=new URL(h,document.baseURI);}catch(_){return;}
-  if(/^(https?|mailto|tel):$/.test(u.protocol)){a.setAttribute('target','_blank');a.setAttribute('rel','noopener');}
+  // Chromium ignores javascript: links in a sandboxed frame, so run them here (still in the sandbox)
+  if(u.protocol==='javascript:'){e.preventDefault();(0,eval)(decodeURIComponent(h.trim().slice(11)));}
   else if(u.protocol==='file:'){e.preventDefault();window.parent.postMessage({_folio:'badLink'},'*');}
 });
 // Report scroll position to parent so it can be restored after iframe recreation
@@ -1580,6 +1595,15 @@ window.addEventListener('keydown',function(e){
         src='<!DOCTYPE html>'+d.documentElement.outerHTML;
       }catch(e){}
       f.srcdoc=src;
+      // In a browser, a script can still navigate the frame away, often to a blank page: bring the note back
+      if(!IS_ELECTRON){
+        let loads=0;
+        f.addEventListener('load',()=>{
+          if(++loads!==2||!f.dataset.used) return; // only after a click, so a redirecting page cannot loop
+          this._renderTo(container,content,type,hlQ);
+          Toast.show('This page tried to open a website in place of your note. Use the desktop app to open it in your browser.');
+        });
+      }
       if(restoreY>0) f.addEventListener('load',()=>{
         f.contentWindow?.postMessage({_folio:'scrollTo',y:restoreY},'*');
       },{once:true});
@@ -3610,6 +3634,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const frame=document.querySelector('#rendered-view iframe');
     if(!e.data||!frame||e.source!==frame.contentWindow) return;
     if(e.data._folio==='zoomWheel'&&Number.isFinite(e.data.d)) ZoomUI.onWheel(e.data.d,e.data.m);
+    else if(e.data._folio==='used') frame.dataset.used='1';
     else if(e.data._folio==='badLink') Toast.show('This link points to a local file, so Folio cannot open it.');
     else if(e.data._folio==='key'){ if(e.data.key==='\\') SidebarUI.toggle(); else ZoomUI.onKey(e.data.key); }
   });

@@ -47,10 +47,30 @@ function handleLinks(contents) {
   // Follow links only once the user has clicked or typed in the rendered page, so a page cannot
   // open the browser by itself. Asked of the page's frame: 'input-event' does not report clicks
   // inside the sandboxed iframe on newer Electron versions.
+  const clicked = frame => frame.executeJavaScript('navigator.userActivation.hasBeenActive').catch(() => false);
   const follow = async url => {
     const page = contents.mainFrame.frames[0];
-    if (page && !await page.executeJavaScript('navigator.userActivation.hasBeenActive').catch(() => false)) return;
+    if (page && !await clicked(page)) return;
     openExternal(url);
+  };
+
+  // Embedded content (a video, an inline frame) loads and moves around its own site freely, but a
+  // link the user clicks to another site opens in the browser: many sites refuse to be embedded.
+  let resuming = null;
+  const embedded = e => {
+    const { frame, initiator, url } = e;
+    if (url === resuming) { resuming = null; return; }
+    // Only navigations the frame starts itself, not ones set by the page around it. Read the current
+    // address from the initiator: `frame` may already be the empty frame prepared for the new site.
+    if (!initiator || initiator.frameTreeNodeId !== frame.frameTreeNodeId || !/^(https?|mailto|tel):/.test(url)) return;
+    const origin = u => { try { return new URL(u).origin; } catch { return null; } };
+    if (origin(initiator.url) === origin(url)) return;
+    e.preventDefault();
+    clicked(initiator).then(yes => {
+      if (yes) return openExternal(url);
+      resuming = url; // a redirect without a click: let it continue
+      return initiator.executeJavaScript(`location.href=${JSON.stringify(url)}`);
+    }).catch(() => {});
   };
 
   contents.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' }; });
@@ -60,7 +80,7 @@ function handleLinks(contents) {
       if (bare(e.url) === bare(contents.getURL())) return; // reload
     } else {
       if (e.url.startsWith('about:')) return;              // the page itself being rendered
-      if (e.frame?.parent?.parent) return;                 // content embedded in the page, e.g. a video
+      if (e.frame?.parent?.parent) return embedded(e);
     }
     e.preventDefault();
     follow(e.url);
